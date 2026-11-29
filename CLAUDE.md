@@ -27,6 +27,18 @@ Una app para que el club de atletismo **Cronos** organice su día a día:
 - Base de datos en **Supabase** (PostgreSQL), usando **supabase-js cargado desde CDN**.
 - Publicada en **Cloudflare Pages**.
 
+## Supabase
+
+- **Proyecto:** `cronos-grupo-36` (organización Grupo-36, plan gratuito, región `eu-west-3` París)
+- **Project URL:** `https://upwhlbzemrbvpbhnoqbh.supabase.co`
+- **Publishable key:** `sb_publishable_zrERbPI2yQRkXU5ao1aVJw_IVUyJ-Gc`
+
+La publishable key es pública: puede ir en el código de la página, porque lo que
+protege los datos son las políticas RLS. La **secret key no se escribe nunca**
+aquí ni en ningún archivo del repositorio.
+
+Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`.
+
 ## Modelo de datos
 
 El diagrama original está en `docs/modelo-er.png`. El SQL vive en
