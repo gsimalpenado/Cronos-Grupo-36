@@ -19,6 +19,14 @@ y `002_seguridad.sql`.
 - **ON UPDATE CASCADE:** como las PK son nombres y DNI, si corregís uno, se
   corrige solo en todas las tablas que lo usan. Está en todas las FK.
 
+## Identificadores aleatorios (uuid)
+
+Las sesiones y las tareas no se identifican por su nombre, porque habrá muchas
+llamadas «Calentamiento» o «Rodaje». Cada una recibe al crearse un código
+aleatorio como `3f2a9c1e-…` (`gen_random_uuid()`), que nunca se repite. El nombre
+sigue guardado como un dato más. Las tablas que apuntan a ellas
+(`sesiones_circuitos`, `circuitos_tareas`, `tareas`) usan ese código.
+
 ## Claves primarias
 
 | Tabla | PK | Nota |
@@ -27,8 +35,8 @@ y `002_seguridad.sql`.
 | `atletas` | `dni_atleta` | |
 | `grupos_entrenamiento` | `nombre_grupo` | |
 | `semanas` | `fecha_inicio` + `tipo_planificacion` + `nombre_grupo` | Compuesta, como en el diagrama |
-| `sesiones` | `nombre_sesion` | |
-| `tareas` | `nombre_tarea` | |
+| `sesiones` | `id_sesion` | Identificador aleatorio (`uuid`): el nombre se puede repetir |
+| `tareas` | `id_tarea` | Identificador aleatorio (`uuid`): el nombre se puede repetir |
 | `circuitos` | `nombre_circuito` | |
 | `ejercicios` | `nombre_ejercicio` | |
 | catálogos de parámetros | su único valor (`km`, `duracion`, `porcentaje_vam`…) | |
@@ -47,8 +55,8 @@ y `002_seguridad.sql`.
 | Entrenador dirige grupo | `grupos_entrenamiento.dni_entrenador` | `entrenadores` | set null | Si se va un entrenador, el grupo sigue existiendo sin entrenador |
 | Atleta pertenece a grupo | `atletas.nombre_grupo` | `grupos_entrenamiento` | set null | Borrar un grupo no debe borrar atletas |
 | Grupo realiza semana | `semanas.nombre_grupo` | `grupos_entrenamiento` | cascade | Una semana planificada no tiene sentido sin su grupo |
-| Semana contiene sesión | `sesiones` (3 columnas de la semana) | `semanas` | cascade | La sesión es parte de la semana |
-| Sesión contiene tarea | `tareas.nombre_sesion` | `sesiones` | cascade | La tarea es parte de la sesión |
+| Semana contiene sesión | `sesiones.fecha_inicio`, `tipo_planificacion`, `nombre_grupo` | `semanas` | cascade | La sesión es parte de la semana. Son 3 columnas porque la PK de la semana tiene 3 |
+| Sesión contiene tarea | `tareas.id_sesion` | `sesiones` | cascade | La tarea es parte de la sesión. Obligatoria, también para las tareas de un circuito |
 | Ejercicio en tarea | `tareas.nombre_ejercicio` | `ejercicios` | restrict | No se puede borrar un ejercicio que se usa en tareas |
 | Tarea tiene parámetro (×5) | `tareas.duracion_descanso`, `km`, `duracion`, `porcentaje_vam`, `porcentaje_1rm` | cada catálogo | restrict | No se borra un valor del catálogo que esté en uso. Todos opcionales |
 | Atleta realiza test VAM | `tests_vam.dni_atleta` | `atletas` | cascade | Los tests son del atleta |

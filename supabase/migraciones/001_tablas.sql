@@ -4,7 +4,9 @@
 --
 -- Convenciones:
 --   * Nombres en español, minúsculas, sin tildes, palabras separadas por _.
---   * Claves primarias naturales (DNI, nombres) tal como están en el diagrama.
+--   * Claves primarias naturales (DNI, nombres) tal como están en el diagrama,
+--     salvo sesiones y tareas: usan un identificador aleatorio (uuid) porque
+--     su nombre se puede repetir ("Calentamiento" en muchas sesiones).
 --   * ON UPDATE CASCADE en todas las claves foráneas: si cambia un nombre o
 --     un DNI, el cambio se propaga solo a las tablas que lo usan.
 --   * Las tablas se crean en orden: primero las que no dependen de nadie.
@@ -33,6 +35,7 @@ create table atletas (
   dni_atleta           text primary key,
   nombre_apellidos     text not null,
   fecha_nacimiento     date,
+  sexo                 text check (sexo in ('femenino', 'masculino')),
   categoria_deportiva  text,
   nombre_grupo         text references grupos_entrenamiento (nombre_grupo)
                          on update cascade on delete set null
@@ -69,7 +72,8 @@ create table atletas_semanas (
 
 -- Semana 1 ── Contiene ── N Sesión
 create table sesiones (
-  nombre_sesion       text primary key,
+  id_sesion           uuid primary key default gen_random_uuid(),
+  nombre_sesion       text not null,
   fecha               date,
   hora                time,
   volumen_km          numeric(6,2) check (volumen_km >= 0),
@@ -95,11 +99,11 @@ create table circuitos (
 
 -- Sesión N ── Contiene ── M Circuito
 create table sesiones_circuitos (
-  nombre_sesion    text not null references sesiones (nombre_sesion)
-                     on update cascade on delete cascade,
+  id_sesion        uuid not null references sesiones (id_sesion)
+                     on delete cascade,
   nombre_circuito  text not null references circuitos (nombre_circuito)
                      on update cascade on delete cascade,
-  primary key (nombre_sesion, nombre_circuito)
+  primary key (id_sesion, nombre_circuito)
 );
 
 -- Catálogos de parámetros de una tarea (cada uno: Tarea N ── tiene ── 1 Parámetro)
@@ -123,15 +127,17 @@ create table parametros_intensidad_1rm (
   porcentaje_1rm  numeric(5,2) primary key check (porcentaje_1rm > 0)
 );
 
--- Sesión 1 ── Contiene ── N Tarea
+-- Sesión 1 ── Contiene ── N Tarea (toda tarea es de una sesión, también
+--                                   las que forman parte de un circuito)
 -- Ejercicio 1 ── Contiene ── N Tarea
 -- Tarea N ── tiene ── 1 de cada catálogo de parámetros (todos opcionales)
 create table tareas (
-  nombre_tarea       text primary key,
+  id_tarea           uuid primary key default gen_random_uuid(),
+  nombre_tarea       text not null,
   nombre_ejercicio   text not null references ejercicios (nombre_ejercicio)
                        on update cascade on delete restrict,
-  nombre_sesion      text references sesiones (nombre_sesion)
-                       on update cascade on delete cascade,
+  id_sesion          uuid not null references sesiones (id_sesion)
+                       on delete cascade,
   parte_sesion       text check (parte_sesion in
                        ('calentamiento', 'parte principal', 'descalentamiento')),
   repeticiones       integer check (repeticiones > 0),
@@ -151,9 +157,9 @@ create table tareas (
 create table circuitos_tareas (
   nombre_circuito  text not null references circuitos (nombre_circuito)
                      on update cascade on delete cascade,
-  nombre_tarea     text not null references tareas (nombre_tarea)
-                     on update cascade on delete cascade,
-  primary key (nombre_circuito, nombre_tarea)
+  id_tarea         uuid not null references tareas (id_tarea)
+                     on delete cascade,
+  primary key (nombre_circuito, id_tarea)
 );
 
 
