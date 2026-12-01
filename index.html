@@ -112,6 +112,7 @@
     .vacio { color: var(--gris); text-align: center; padding: 2rem; }
 
     #pantalla-login { max-width: 24rem; margin: 3rem auto; }
+    #aviso-general { margin-bottom: 1.5rem; }
   </style>
 </head>
 <body>
@@ -125,12 +126,15 @@
   </header>
 
   <main>
+    <!-- Si algo falla al arrancar (sin internet, librería bloqueada…), se explica aquí -->
+    <div id="aviso-general" class="aviso error" hidden></div>
+
     <!-- ==========================================================
          PANTALLA 1: INICIO DE SESIÓN
          Solo los entrenadores con cuenta pueden entrar. Las cuentas
          se crean en Supabase → Authentication → Users.
          ========================================================== -->
-    <section id="pantalla-login" class="tarjeta" hidden>
+    <section id="pantalla-login" class="tarjeta">
       <h2>Entrar</h2>
       <form id="form-login">
         <label>Correo electrónico
@@ -217,18 +221,31 @@
     // ============================================================
     const SUPABASE_URL = "https://upwhlbzemrbvpbhnoqbh.supabase.co";
     const SUPABASE_KEY = "sb_publishable_zrERbPI2yQRkXU5ao1aVJw_IVUyJ-Gc";
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     // Atajo para buscar elementos de la página por su id
     const $ = (id) => document.getElementById(id);
 
+    // Muestra un problema en pantalla, en vez de dejar la página en blanco
+    function avisarProblema(texto) {
+      $("aviso-general").textContent = texto;
+      $("aviso-general").hidden = false;
+    }
+
+    // Si la librería no se ha podido descargar, lo decimos y paramos aquí
+    if (!window.supabase) {
+      avisarProblema("No se ha podido cargar Supabase. Revisa la conexión a internet o desactiva el bloqueador de anuncios y recarga la página.");
+      throw new Error("supabase-js no se ha cargado");
+    }
+
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 
     // ============================================================
     // 2. SESIÓN: decidir qué pantalla se ve
-    // onAuthStateChange se ejecuta al abrir la página y cada vez
-    // que alguien entra o sale.
+    // La pantalla de inicio de sesión se ve por defecto.
+    // mostrarPantalla() cambia a la de atletas cuando hay sesión.
     // ============================================================
-    db.auth.onAuthStateChange((evento, sesion) => {
+    function mostrarPantalla(sesion) {
       const conectado = Boolean(sesion);
       $("pantalla-login").hidden = conectado;
       $("pantalla-app").hidden = !conectado;
@@ -236,9 +253,17 @@
 
       if (conectado) {
         $("usuario-email").textContent = sesion.user.email;
-        // setTimeout evita llamar a la base de datos dentro del propio aviso de sesión
-        setTimeout(() => { cargarGrupos(); cargarAtletas(); }, 0);
+        cargarGrupos();
+        cargarAtletas();
       }
+    }
+
+    // Al abrir la página: ¿quedó una sesión abierta de otra vez?
+    db.auth.getSession().then(({ data }) => mostrarPantalla(data.session));
+
+    // Cuando alguien sale (o la sesión caduca), volvemos a la pantalla de entrada
+    db.auth.onAuthStateChange((evento) => {
+      if (evento === "SIGNED_OUT") mostrarPantalla(null);
     });
 
     // Entrar con correo y contraseña
@@ -248,14 +273,29 @@
       const boton = e.target.querySelector("button");
       boton.disabled = true;
 
-      const { error } = await db.auth.signInWithPassword({
-        email: datos.get("email"),
-        password: datos.get("password"),
-      });
+      boton.textContent = "Entrando…";
+
+      try {
+        const { data, error } = await db.auth.signInWithPassword({
+          email: datos.get("email"),
+          password: datos.get("password"),
+        });
+        $("aviso-login").hidden = !error;
+        if (error) {
+          $("aviso-login").textContent = error.status === 400
+            ? "Correo o contraseña incorrectos."
+            : "No se ha podido entrar: " + error.message;
+        } else {
+          mostrarPantalla(data.session);
+        }
+      } catch (fallo) {
+        // Sin internet o Supabase inaccesible
+        $("aviso-login").hidden = false;
+        $("aviso-login").textContent = "No se ha podido conectar con Supabase: " + fallo.message;
+      }
 
       boton.disabled = false;
-      $("aviso-login").hidden = !error;
-      if (error) $("aviso-login").textContent = "Correo o contraseña incorrectos.";
+      boton.textContent = "Entrar";
     });
 
     // Salir
