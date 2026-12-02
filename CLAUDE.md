@@ -37,8 +37,7 @@ La publishable key es pública: puede ir en el código de la página, porque lo 
 protege los datos son las políticas RLS. La **secret key no se escribe nunca**
 aquí ni en ningún archivo del repositorio.
 
-Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`.
-Escritas y pendientes de aprobar: `003_cuentas_y_roles`.
+Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`.
 
 **Importante:** el registro público («Allow new users to sign up») debe seguir
 **desactivado** hasta aplicar también `004_seguridad_por_rol`. Con las políticas de
