@@ -110,3 +110,101 @@ deja texto libre.
 Es un punto de partida para cuando solo los entrenadores tengan cuenta. Si más
 adelante los atletas entran con su cuenta, se añadirán políticas más finas, como
 que cada atleta vea solo sus propios tests.
+
+---
+
+# Migración 003: cuentas, roles y registro
+
+`supabase/migraciones/003_cuentas_y_roles.sql` añade lo necesario para que
+atletas y entrenadores tengan su propia cuenta.
+
+## Por qué hace falta
+
+Hasta ahora las cuentas se creaban a mano en Supabase y cualquier cuenta podía
+hacerlo todo. Para abrir el registro necesitamos saber **quién es quién** (su
+rol), **en qué grupo está**, **qué aceptó** (RGPD) y que nadie pueda hacerse
+entrenador por su cuenta.
+
+## Cómo cambia el modelo E-R
+
+```
+auth.users (Supabase) 1 ── 1 perfiles ──(DNI)── atletas / entrenadores
+                              │ 1
+          ┌──────────┬────────┼──────────────┬─────────────────────┐
+          N          N        N              0..1                  N
+   roles_usuario  solicitudes_alta  consentimientos  consentimientos_tutor  codigos_invitacion (creado_por)
+                         N                                                        N
+                         └──── grupos_entrenamiento 1 ────────────────────────────┘
+```
+
+| Tabla nueva | PK | Claves foráneas | Para qué |
+|---|---|---|---|
+| `perfiles` | `id` (el de la cuenta) | `id` → `auth.users` (cascade) | Nombre, **DNI** (único), fecha de nacimiento y estado (`activo` o `pendiente_consentimiento`) |
+| `roles_usuario` | `id_usuario` + `rol` | `id_usuario` → `perfiles` (cascade) | Una cuenta puede tener varios roles: `atleta`, `entrenador`, `admin` |
+| `codigos_invitacion` | `codigo` (10 caracteres aleatorios) | `nombre_grupo` → `grupos_entrenamiento`; `creado_por` → `perfiles` | Rol que da, grupo, caducidad, usos máximos y usados |
+| `solicitudes_alta` | `id_solicitud` (número automático) | `id_usuario` → `perfiles`; `nombre_grupo` → `grupos_entrenamiento` | Quien se registra sin código: queda `pendiente` |
+| `consentimientos` | `id_consentimiento` | `id_usuario` → `perfiles` | Historial: tipo, aceptado sí/no, versión del texto y fecha |
+| `consentimientos_tutor` | `id_usuario` | `id_usuario` → `perfiles` | Menores de 14: email del tutor, token para el enlace y estado |
+
+**El DNI es el puente con el modelo antiguo:** `perfiles.dni` = `atletas.dni_atleta`
+y/o `entrenadores.dni_entrenador`. Al registrarse con código, se crea la ficha de
+atleta (en el grupo del código) o de entrenador. Si un entrenador ya había creado
+la ficha a mano, se enlaza por DNI.
+
+## Qué pasa al registrarse
+
+La página llama a `signUp()` con los datos del formulario. Supabase crea la
+cuenta y el **trigger** `registrar_nuevo_usuario()` se ejecuta dentro de la base
+de datos:
+
+1. Comprueba términos aceptados, rol, nombre, DNI y fecha. Si algo falla, **la
+   cuenta no se crea**.
+2. Crea el perfil y guarda los dos consentimientos (términos y uso de imagen).
+3. **Menor de 14 años:** exige el email del tutor y deja el perfil como
+   `pendiente_consentimiento`. Hasta que el tutor confirme, sus roles no cuentan.
+4. **Con código:** comprueba que existe, está activo, no ha caducado, le quedan
+   usos y es del rol elegido. Gasta un uso, da el rol y crea la ficha.
+5. **Sin código:** crea una solicitud pendiente. La cuenta existe, pero **sin rol
+   no puede ver nada**. Así se bloquea al entrenador sin código.
+
+Las cuentas creadas por otras vías (panel de Supabase, enlace mágico de alguien
+que no tenía cuenta…) no pasan por aquí y se quedan sin rol.
+
+## Funciones que puede usar la página
+
+| Función | Quién | Qué hace |
+|---|---|---|
+| `comprobar_codigo(codigo)` | cualquiera, sin sesión | Dice si un código vale y para qué rol y grupo, antes de registrarse |
+| `canjear_codigo(codigo)` | con sesión | Añade un rol a una cuenta que ya existe (atleta que también es entrenador) |
+| `aprobar_solicitud(id, grupo)` | admin, o entrenador para atletas de su grupo | Da el rol y crea la ficha |
+| `rechazar_solicitud(id)` | los mismos | Marca la solicitud como rechazada |
+
+## Políticas (RLS) de las tablas nuevas
+
+| Tabla | Ver | Crear / modificar |
+|---|---|---|
+| `perfiles` | El tuyo; un admin, todos; un entrenador, los de los atletas de sus grupos | Solo tu nombre (permiso por columna) |
+| `roles_usuario` | Los tuyos; un admin, todos | Solo un admin da o quita roles |
+| `codigos_invitacion` | Un admin, todos; un entrenador, los suyos | Admin: cualquiera. Entrenador: solo de atleta y para su grupo. Nadie puede tocar `usos` |
+| `solicitudes_alta` | La tuya; un admin, todas; un entrenador, las de atletas de su grupo | Solo con las funciones de aprobar y rechazar |
+| `consentimientos` | Los tuyos; un admin, todos | Solo añadir los tuyos. No se modifican ni se borran |
+| `consentimientos_tutor` | El tuyo; un admin, todos | Nadie desde la página (de momento) |
+
+**Sin sesión** (`anon`) no hay ninguna política: no se ve ninguna tabla.
+
+## Cómo hacer administrador a alguien
+
+Un administrador puede dar el rol `admin` a otra cuenta. Hasta que exista el
+panel de administración, se hace en Supabase → SQL Editor:
+
+```sql
+insert into roles_usuario (id_usuario, rol)
+select id, 'admin' from perfiles where dni = 'DNI_DE_LA_PERSONA';
+```
+
+## Pruebas
+
+`supabase/pruebas/003_pruebas.sql` recorre todos los casos: atleta con código,
+entrenador sin código (bloqueado), menor de 14, códigos inventados, caducados,
+agotados o de otro rol, DNI repetido, y qué puede ver y hacer cada rol. Va entre
+`begin` y `rollback`, así que en Supabase no deja nada guardado.
