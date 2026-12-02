@@ -38,6 +38,11 @@ protege los datos son las políticas RLS. La **secret key no se escribe nunca**
 aquí ni en ningún archivo del repositorio.
 
 Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`.
+Escritas y pendientes de aprobar: `003_cuentas_y_roles`.
+
+**Importante:** el registro público («Allow new users to sign up») debe seguir
+**desactivado** hasta aplicar también `004_seguridad_por_rol`. Con las políticas de
+`002`, cualquier cuenta con sesión puede leer y modificar todas las tablas antiguas.
 
 ## Modelo de datos
 
@@ -54,6 +59,22 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
 | Parámetros de tarea | `descansos_entre_repes`, `parametros_espaciales`, `parametros_temporales`, `parametros_intensidad_vam`, `parametros_intensidad_1rm` |
 | Tests | `tests_vam`, `metricas_vam`, `tests_1rm` |
 | Competición | `competiciones`, `atletas_competiciones`, `pruebas`, `pruebas_competicion`, `inscripciones_pruebas`, `clasificaciones_equipos`, `puntuaciones_equipo` |
+| Cuentas (003) | `perfiles`, `roles_usuario`, `codigos_invitacion`, `solicitudes_alta`, `consentimientos`, `consentimientos_tutor` |
+
+### Cuentas y roles (migración 003)
+
+- Cada cuenta de Supabase tiene un **perfil** con su **DNI**, que la enlaza con
+  `atletas.dni_atleta` y/o `entrenadores.dni_entrenador`.
+- Roles: `atleta`, `entrenador`, `admin`. Una cuenta puede tener **varios**.
+- **El rol nunca lo decide la página:** lo asigna el trigger
+  `registrar_nuevo_usuario()` al crearse la cuenta, si trae un código de
+  invitación válido. Sin código se crea una solicitud pendiente y la cuenta no
+  tiene rol (no ve nada). Un entrenador nunca se registra sin código.
+- Menores de 14 años: perfil `pendiente_consentimiento` hasta que confirme el
+  tutor; mientras tanto sus roles no cuentan.
+- Para las políticas, usar `tiene_rol('...')`, `mi_dni()` y
+  `es_entrenador_del_grupo(grupo)`.
+- Pruebas: `supabase/pruebas/003_pruebas.sql`.
 
 ## Reglas para Claude
 
