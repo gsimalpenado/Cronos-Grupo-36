@@ -36,6 +36,8 @@
 
     <section class="tarjeta" aria-labelledby="titulo-nuevo-grupo">
       <h2 id="titulo-nuevo-grupo">Crear un grupo</h2>
+      <p class="aviso info" id="aviso-solo-entrenadores" hidden>Solo los entrenadores pueden crear grupos: cada grupo
+        pertenece a su entrenador. Si además entrenas, crea tu cuenta de entrenador.</p>
       <form id="form-grupo" novalidate>
         <div class="campo">
           <label for="grupo-nombre">Nombre del grupo</label>
@@ -67,6 +69,10 @@
       const esEntrenador = cuenta.roles.includes("entrenador");
       $("etiqueta-admin").hidden = !esAdmin;
       $("mi-correo").textContent = cuenta.sesion.user.email;
+      // Desde la migración 006 todo grupo tiene entrenador: un admin que no
+      // es entrenador no puede crear grupos
+      $("form-grupo").hidden = !esEntrenador;
+      $("aviso-solo-entrenadores").hidden = esEntrenador;
 
       // Semana actual: de lunes a domingo
       const diaSemana = (new Date().getDay() + 6) % 7;   // 0 = lunes
@@ -218,7 +224,7 @@
         resultado.append(fila);
       }
 
-      // Crear grupo: un entrenador lo crea a su nombre; un admin, sin entrenador
+      // Crear grupo: siempre a nombre del entrenador que lo crea
       $("form-grupo").addEventListener("submit", async (e) => {
         e.preventDefault();
         const nombre = $("grupo-nombre").value.trim();
@@ -228,7 +234,7 @@
         const { error: fallo } = await db.from("grupos_entrenamiento").insert({
           nombre_grupo: nombre,
           especialidad: $("grupo-especialidad").value.trim() || null,
-          dni_entrenador: esEntrenador ? cuenta.perfil.dni : null,
+          dni_entrenador: cuenta.perfil.dni,
         });
         if (fallo) return error(fallo.code === "23505" ? "Ya existe un grupo con ese nombre." : "No se ha podido crear: " + fallo.message);
         error("");

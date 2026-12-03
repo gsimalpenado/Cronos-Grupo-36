@@ -367,3 +367,26 @@ comprueba al empezar que lo siguen estando; si no, se para sin cambiar nada.
 
 `supabase/pruebas/005_pruebas.sql` comprueba todo lo anterior. Las de 003 y 004
 se han adaptado al comportamiento nuevo y siguen pasando.
+
+---
+
+# Migración 006: obligatoriedad de las relaciones
+
+Tras revisar la obligatoriedad de cada relación del modelo E-R (participación
+**(mín, máx)** de cada entidad), el grupo aprobó cuatro reglas nuevas:
+
+| # | Regla | Cómo se hace | En el diagrama |
+|---|---|---|---|
+| 1 | **Todo grupo tiene entrenador** | `grupos_entrenamiento.dni_entrenador` pasa a `not null`. Al borrar un entrenador se borran sus grupos (`cascade`); sus atletas quedan sin grupo. Antes se borra el grupo de prueba «Medio Fondo», que no tenía entrenador | Dirige: Grupo **(1,1)** |
+| 2 | **Un atleta solo sigue semanas de su grupo** | Trigger `comprobar_atleta_semana` en `atletas_semanas` | Regla (no se dibuja) |
+| 3 | **Toda solicitud de atleta va a un entrenador** | `check (rol_solicitado <> 'atleta' or dni_entrenador is not null)` | Entrenador–Solicitud: Solicitud **(1,1)** |
+| 4 | **Para inscribirse en una prueba hay que participar en su competición** | Trigger `comprobar_inscripcion_prueba` en `inscripciones_pruebas`. Al quitar a un atleta de una competición, el trigger `quitar_inscripciones_al_dejar_competicion` borra sus inscripciones en esas pruebas | Regla (no se dibuja) |
+
+**¿Qué es un trigger?** Una función que la base de datos ejecuta sola antes o
+después de guardar una fila. Se usa cuando la regla necesita mirar **otra**
+tabla, algo que un `check` no puede hacer. Vale para todos, también para un admin.
+
+**Efecto en la web:** una cuenta que solo es admin (sin rol de entrenador) ya no
+puede crear grupos; el panel lo explica.
+
+Pruebas: `supabase/pruebas/006_pruebas.sql`.
