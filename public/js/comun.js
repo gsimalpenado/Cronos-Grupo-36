@@ -1,7 +1,7 @@
 // =====================================================================
 // COMÚN: lo que usan todas las páginas
 //   * crea la conexión con Supabase (Cronos.db)
-//   * pone el nombre y el logo del club
+//   * pone el nombre y el logo de la app
 //   * averigua quién ha entrado y qué roles tiene (Cronos.cargarCuenta)
 //   * decide a qué panel va cada uno (Cronos.panelDe)
 // Se carga después de config.js y de supabase-js.
@@ -10,14 +10,14 @@
   const C = window.CRONOS;
   const $ = (id) => document.getElementById(id);
 
-  // ---------- Nombre y logo del club (de config.js) ----------
+  // ---------- Nombre y logo de la app (de config.js) ----------
   function ponerMarca() {
     document.querySelectorAll("[data-marca]").forEach((el) => {
       el.replaceChildren();
       if (C.logo) {
         const img = document.createElement("img");
         img.src = C.logo;
-        img.alt = C.nombreClub;
+        img.alt = C.nombreApp;
         el.append(img);
       } else {
         const texto = document.createElement("span");
@@ -26,7 +26,11 @@
         el.append(texto);
       }
     });
-    document.querySelectorAll("[data-nombre-club]").forEach((el) => (el.textContent = C.nombreClub));
+    document.querySelectorAll("[data-nombre-app]").forEach((el) => (el.textContent = C.nombreApp));
+    document.querySelectorAll("[data-contacto]").forEach((el) => {
+      el.textContent = C.contacto;
+      if (el.tagName === "A") el.href = "mailto:" + C.contacto;
+    });
   }
   ponerMarca();
 
@@ -90,7 +94,7 @@
     const { perfil, roles, solicitud } = cuenta;
     if (!perfil) {
       return { titulo: "Tu cuenta no está completa",
-               texto: "Esta cuenta no tiene perfil en " + C.nombreCorto + ". Pide a un administrador del club que la revise." };
+               texto: "Esta cuenta no tiene perfil en " + C.nombreApp + ". Escríbenos a " + C.contacto + " y la revisamos." };
     }
     if (perfil.estado === "pendiente_consentimiento") {
       return { titulo: "Falta el permiso de tu madre, padre o tutor",
@@ -104,11 +108,10 @@
     if (esAtleta) return "atleta.html";
     if (solicitud && solicitud.estado === "rechazada") {
       return { titulo: "Solicitud no aprobada",
-               texto: "El club no ha aprobado tu solicitud de alta. Si crees que es un error, habla con tu entrenador." };
+               texto: "Tu entrenador no ha aprobado tu solicitud. Si crees que es un error, habla con él." };
     }
     return { titulo: "Solicitud pendiente de aprobación",
-             texto: "Tu cuenta está creada. Un " + (solicitud && solicitud.rol_solicitado === "entrenador" ? "administrador" : "entrenador o administrador") +
-                    " del club tiene que aprobarla. Cuando lo haga, podrás entrar con tu correo y contraseña." };
+             texto: "Tu cuenta está creada. Tu entrenador tiene que aprobar tu solicitud y meterte en uno de sus grupos. Cuando lo haga, podrás entrar con tu correo y contraseña." };
   }
 
   async function salir() {

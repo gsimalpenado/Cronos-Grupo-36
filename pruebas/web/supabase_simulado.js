@@ -3,9 +3,10 @@
   const hoy = (() => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })();
   const CUENTAS = {
     "atleta@x.es":     { pass: "bienbien1", id: "u-atleta", perfil: { nombre_apellidos: "Lucía Atleta", estado: "activo", dni: "11111111H" }, roles: ["atleta"] },
-    "entrena@x.es":    { pass: "bienbien1", id: "u-ent", perfil: { nombre_apellidos: "Marta Entrenadora", estado: "activo", dni: "22222222J" }, roles: ["entrenador"] },
+    "entrena@x.es":    { pass: "bienbien1", id: "u-ent", perfil: { nombre_apellidos: "Marta Entrenadora", estado: "activo", dni: "22222222J" }, roles: ["entrenador"],
+                         recibidas: [{ id_solicitud: 7, mensaje: "Entreno contigo los martes", creada_en: "2026-12-01T10:00:00Z", perfil: { nombre_apellidos: "Pablo Solicitante", fecha_nacimiento: "2008-05-05" } }] },
     "doble@x.es":      { pass: "bienbien1", id: "u-doble", perfil: { nombre_apellidos: "Doble Rol", estado: "activo", dni: "33333333P" }, roles: ["atleta", "entrenador"] },
-    "pendiente@x.es":  { pass: "bienbien1", id: "u-pend", perfil: { nombre_apellidos: "Pendiente", estado: "activo", dni: "44444444A" }, roles: [], solicitud: { rol_solicitado: "entrenador", estado: "pendiente" } },
+    "pendiente@x.es":  { pass: "bienbien1", id: "u-pend", perfil: { nombre_apellidos: "Pendiente", estado: "activo", dni: "44444444A" }, roles: [], solicitud: { rol_solicitado: "atleta", estado: "pendiente" } },
     "menor@x.es":      { pass: "bienbien1", id: "u-menor", perfil: { nombre_apellidos: "Menor", estado: "pendiente_consentimiento", dni: "55555555K" }, roles: ["atleta"] },
     "sinconfirmar@x.es": { pass: "bienbien1", noConfirmado: true },
   };
@@ -13,8 +14,8 @@
   const DATOS = {
     sesiones: [
       { id_sesion: "s1", nombre_sesion: "Series 6x400", fecha: hoy, hora: "18:00:00", tipo_sesion: "series", volumen_km: 6, nombre_grupo: "Medio fondo",
-        tareas: [{ nombre_tarea: "Calentamiento", nombre_ejercicio: "carrera", parte_sesion: "calentamiento", repeticiones: null, km: 2, duracion: null, porcentaje_vam: 70, porcentaje_1rm: null },
-                 { nombre_tarea: "400 m", nombre_ejercicio: "carrera", parte_sesion: "parte principal", repeticiones: 6, km: 0.4, duracion: null, porcentaje_vam: 105, porcentaje_1rm: null }] },
+        tareas: [{ nombre_tarea: "Calentamiento", ejercicios: { nombre_ejercicio: "carrera continua" }, parte_sesion: "calentamiento", repeticiones: null, km: 2, duracion: null, porcentaje_vam: 70, porcentaje_1rm: null },
+                 { nombre_tarea: "400 m", ejercicios: { nombre_ejercicio: "carrera" }, parte_sesion: "parte principal", repeticiones: 6, km: 0.4, duracion: null, porcentaje_vam: 105, porcentaje_1rm: null }] },
     ],
     grupos_entrenamiento: [{ nombre_grupo: "Medio fondo", especialidad: "800-1500" }],
     atletas: [{ nombre_grupo: "Medio fondo" }, { nombre_grupo: "Medio fondo" }],
@@ -31,7 +32,10 @@
       if (modo === "insert") return { data: { codigo: "NUEVO12345", caduca_en: new Date(Date.now() + 30*864e5).toISOString() }, error: null };
       if (tabla === "perfiles") return { data: c ? c.perfil : null, error: null };
       if (tabla === "roles_usuario") return { data: (c ? c.roles : []).map((rol) => ({ rol })), error: null };
-      if (tabla === "solicitudes_alta") return { data: c && c.solicitud ? [c.solicitud] : [], error: null };
+      if (tabla === "solicitudes_alta") {
+        if (filtros.id_usuario) return { data: c && c.solicitud ? [c.solicitud] : [], error: null };   // la mía
+        return { data: window.__resueltas ? [] : (c && c.recibidas) || [], error: null };              // las que me llegan
+      }
       return { data: DATOS[tabla] || [], error: null };
     };
     const q = {
@@ -46,7 +50,12 @@
 
   window.supabase = { createClient: () => ({
     from: consulta,
-    rpc: async (f, args) => { anotar("rpc:" + f, args); return { data: CODIGOS[(args.p_codigo || "").toUpperCase()] || null, error: null }; },
+    rpc: async (f, args) => {
+      anotar("rpc:" + f, args);
+      if (f === "existe_entrenador") return { data: (args.p_email || "").toLowerCase() === "entrena@x.es", error: null };
+      if (f === "aprobar_solicitud" || f === "rechazar_solicitud") { window.__resueltas = true; return { data: null, error: null }; }
+      return { data: CODIGOS[(args.p_codigo || "").toUpperCase()] || null, error: null };
+    },
     auth: {
       getSession: async () => ({ data: { session: guardada() } }),
       onAuthStateChange: (f) => { oyentes.push(f); setTimeout(() => f("INITIAL_SESSION", guardada()), 0); return { data: { subscription: { unsubscribe() {} } } }; },

@@ -243,17 +243,19 @@
   let rolElegido = null;        // "atleta" o "entrenador"
   let codigoComprobado = null;  // { rol, nombre_grupo } si el código es válido
 
+  // Atleta: código o solicitud a su entrenador. Entrenador: nada de eso,
+  // su cuenta queda lista al confirmar el correo.
   function elegirRol(rol) {
     rolElegido = rol;
+    const atleta = rol === "atleta";
     $("paso-rol").hidden = true;
     formRegistro.hidden = false;
-    $("titulo-registro").textContent = rol === "atleta" ? "Cuenta de atleta" : "Cuenta de entrenador";
-    $("ayuda-codigo").textContent = rol === "atleta"
-      ? "Te lo da tu entrenador. También puede venir en un enlace o código QR."
-      : "Te lo da un administrador del club.";
-    $("aviso-solicitud").textContent = rol === "atleta"
-      ? "Tu cuenta quedará pendiente hasta que un entrenador o administrador del club la apruebe y te asigne un grupo."
-      : "Tu cuenta quedará pendiente hasta que un administrador del club la apruebe. Sin aprobación no podrás ver nada.";
+    $("titulo-registro").textContent = atleta ? "Cuenta de atleta" : "Cuenta de entrenador";
+    $("aviso-entrenador").hidden = atleta;
+    $("casilla-sin-codigo").hidden = !atleta;
+    if (!atleta) $("reg-sin-codigo").checked = false;
+    $("bloque-codigo").hidden = !atleta || $("reg-sin-codigo").checked;
+    $("bloque-solicitud").hidden = !atleta || !$("reg-sin-codigo").checked;
     $("titulo-registro").focus();
   }
 
@@ -282,6 +284,7 @@
     $("bloque-codigo").hidden = sinCodigo;
     $("bloque-solicitud").hidden = !sinCodigo;
     if (sinCodigo) { $("reg-codigo").value = ""; codigoComprobado = null; errorCampo("reg-codigo", ""); $("codigo-valido").hidden = true; }
+    else errorCampo("reg-email-entrenador", "");
   });
 
   // Comprueba el código en la base de datos (función comprobar_codigo)
@@ -352,12 +355,27 @@
     ok = errorCampo("reg-password", password.length < C.longitudMinimaContrasena
       ? "La contraseña tiene que tener al menos " + C.longitudMinimaContrasena + " caracteres." : "") && ok;
 
-    const sinCodigo = $("reg-sin-codigo").checked;
-    if (!sinCodigo) {
+    // Solo los atletas usan código o solicitud; el entrenador no necesita nada
+    const esAtleta = rolElegido === "atleta";
+    const sinCodigo = esAtleta && $("reg-sin-codigo").checked;
+    const emailEntrenador = v("reg-email-entrenador");
+    if (esAtleta && !sinCodigo) {
       if (!v("reg-codigo")) {
-        ok = errorCampo("reg-codigo", "Escribe tu código o marca «No tengo código» para enviar una solicitud.") && ok;
+        ok = errorCampo("reg-codigo", "Escribe tu código o marca «No tengo código» para pedirle entrar a tu entrenador.") && ok;
       } else {
         ok = (await comprobarCodigo()) === true && ok;
+      }
+    }
+    if (sinCodigo) {
+      if (!emailEntrenador) {
+        ok = errorCampo("reg-email-entrenador", "Escribe el correo de tu entrenador.") && ok;
+      } else if (!emailValido(emailEntrenador)) {
+        ok = errorCampo("reg-email-entrenador", "Este correo no parece válido.") && ok;
+      } else {
+        // ¿Es de verdad un entrenador de Cronos? (la función solo responde sí o no)
+        const { data: existe, error } = await db.rpc("existe_entrenador", { p_email: emailEntrenador });
+        ok = errorCampo("reg-email-entrenador", error ? "No se ha podido comprobar el correo. Inténtalo de nuevo."
+          : !existe ? "No hay ningún entrenador en Cronos con ese correo. Pídele el correo con el que entra en la app." : "") && ok;
       }
     }
 
@@ -370,7 +388,8 @@
       datos: {
         origen: "registro_cronos",              // así el trigger de la base de datos sabe que viene de aquí
         rol: rolElegido,
-        codigo: sinCodigo ? null : v("reg-codigo").toUpperCase(),
+        codigo: esAtleta && !sinCodigo ? v("reg-codigo").toUpperCase() : null,
+        email_entrenador: sinCodigo ? emailEntrenador : null,
         dni,
         nombre_apellidos: nombre,
         fecha_nacimiento: fecha,
@@ -380,7 +399,7 @@
         acepta_imagen: $("reg-imagen").checked,
         version_textos: C.versionTextos,
       },
-      menor, sinCodigo,
+      menor, sinCodigo, esAtleta,
     };
   }
 
@@ -403,7 +422,8 @@
 
       let texto = "Te hemos enviado un correo a " + r.email + ". Ábrelo y pulsa el enlace para activar tu cuenta (mira también en spam).";
       if (r.menor) texto += " Después, tu madre, padre o tutor tendrá que dar su permiso antes de que puedas entrar.";
-      else if (r.sinCodigo) texto += " Después, el club tendrá que aprobar tu solicitud antes de que puedas entrar.";
+      else if (r.sinCodigo) texto += " Después, tu entrenador tendrá que aprobar tu solicitud antes de que puedas entrar.";
+      else if (!r.esAtleta) texto += " Después podrás entrar, crear tus grupos e invitar a tus atletas.";
       mostrarMensaje("Revisa tu correo", texto, "Volver a «Entrar»", () => { location.href = "index.html"; });
     } catch (fallo) {
       avisoRegistro("No se ha podido conectar con el servidor. Comprueba tu conexión a internet.");
@@ -422,7 +442,7 @@
   function mostrarErrorRegistro(error) {
     const m = error.message || "";
     if (/signups? not allowed|signup.*disabled/i.test(m)) {
-      return avisoRegistro("El registro todavía no está abierto. Habla con tu entrenador o con el club.");
+      return avisoRegistro("El registro todavía no está abierto. Vuelve a intentarlo más adelante.");
     }
     if (/already registered|already been registered/i.test(m)) {
       errorCampo("reg-email", "Ya hay una cuenta con este correo. Ve a «Entrar» o usa «¿Olvidaste tu contraseña?».");
@@ -437,7 +457,7 @@
     }
     if (/database error/i.test(m)) {
       // La base de datos rechazó el alta (DNI ya registrado, código gastado justo ahora…)
-      return avisoRegistro("No se ha podido crear la cuenta. Puede que ya exista una cuenta con este DNI o que el código se haya agotado. Si ya tienes cuenta, ve a «Entrar».");
+      return avisoRegistro("No se ha podido crear la cuenta. Puede que ya exista una cuenta con este DNI, que el código se haya agotado o que el correo del entrenador no sea correcto. Si ya tienes cuenta, ve a «Entrar».");
     }
     avisoRegistro("No se ha podido crear la cuenta: " + m);
   }

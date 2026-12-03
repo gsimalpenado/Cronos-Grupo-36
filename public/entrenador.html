@@ -21,9 +21,17 @@
 
   <main id="contenido" class="ancho" hidden>
     <p id="aviso-general" class="aviso error" role="alert" hidden></p>
-    <p class="aviso info">Panel provisional: tus grupos, sus sesiones de esta semana y los códigos para invitar atletas.</p>
+    <p class="aviso info">Panel provisional: tus grupos, sus sesiones de esta semana, las solicitudes de tus atletas y los códigos para invitarlos.</p>
+
+    <!-- Solicitudes de atletas que se registraron sin código y escribieron tu correo -->
+    <section id="seccion-solicitudes" class="tarjeta" aria-labelledby="titulo-solicitudes" hidden>
+      <h2 id="titulo-solicitudes">Solicitudes para entrar en tus grupos</h2>
+      <div id="solicitudes" aria-live="polite"></div>
+    </section>
 
     <h1>Mis grupos · <span id="rango-semana"></span></h1>
+    <p class="muted">Tus atletas también pueden pedirte entrar sin código: al registrarse, escriben tu correo
+      (<strong id="mi-correo"></strong>) y te llega su solicitud aquí.</p>
     <div id="grupos" class="rejilla-grupos"><p class="muted">Cargando…</p></div>
 
     <section class="tarjeta" aria-labelledby="titulo-nuevo-grupo">
@@ -58,6 +66,7 @@
       const esAdmin = cuenta.roles.includes("admin");
       const esEntrenador = cuenta.roles.includes("entrenador");
       $("etiqueta-admin").hidden = !esAdmin;
+      $("mi-correo").textContent = cuenta.sesion.user.email;
 
       // Semana actual: de lunes a domingo
       const diaSemana = (new Date().getDay() + 6) % 7;   // 0 = lunes
@@ -73,6 +82,8 @@
         ]);
         const error = grupos.error || sesiones.error || atletas.error;
         if (error) return avisoGeneral("No se han podido cargar tus grupos: " + error.message);
+
+        cargarSolicitudes(grupos.data);
 
         const caja = $("grupos");
         caja.replaceChildren();
@@ -106,6 +117,75 @@
           tarjeta.append(boton, resultado);
           caja.append(tarjeta);
         }
+      }
+
+      // Solicitudes pendientes. Las políticas RLS hacen que cada entrenador
+      // reciba solo las que van dirigidas a él (un admin, todas).
+      async function cargarSolicitudes(misGrupos) {
+        const { data, error } = await db.from("solicitudes_alta")
+          .select("id_solicitud, mensaje, creada_en, perfil:perfiles!solicitudes_alta_id_usuario_fkey(nombre_apellidos, fecha_nacimiento)")
+          .eq("estado", "pendiente").eq("rol_solicitado", "atleta")
+          .order("creada_en");
+        const seccion = $("seccion-solicitudes"), caja = $("solicitudes");
+        if (error) { seccion.hidden = false; caja.replaceChildren(el("p", "No se han podido cargar las solicitudes: " + error.message, "aviso error")); return; }
+        seccion.hidden = !data.length;
+        caja.replaceChildren();
+        if (!data.length) return;
+
+        const lista = el("ul", null, "lista");
+        for (const s of data) {
+          const li = el("li");
+          const nombre = s.perfil ? s.perfil.nombre_apellidos : "Atleta";
+          li.append(el("h3", nombre));
+          const datos = [s.perfil && s.perfil.fecha_nacimiento ? Cronos.edad(s.perfil.fecha_nacimiento) + " años" : null,
+                         "pedido el " + new Date(s.creada_en).toLocaleDateString("es-ES")].filter(Boolean);
+          li.append(el("p", datos.join(" · "), "muted"));
+          if (s.mensaje) li.append(el("p", "«" + s.mensaje + "»"));
+
+          if (!misGrupos.length) {
+            li.append(el("p", "Crea primero un grupo (abajo) para poder aceptarle.", "aviso info"));
+          } else {
+            const idSelect = "grupo-solicitud-" + s.id_solicitud;
+            const campo = el("div", null, "campo");
+            const etiqueta = el("label", "Meter en el grupo");
+            etiqueta.htmlFor = idSelect;
+            const select = el("select");
+            select.id = idSelect;
+            for (const g of misGrupos) select.add(new Option(g.nombre_grupo, g.nombre_grupo));
+            campo.append(etiqueta, select);
+
+            const aprobar = el("button", "Aceptar en el grupo", "boton");
+            const rechazar = el("button", "Rechazar", "boton secundario");
+            aprobar.type = rechazar.type = "button";
+            const aviso = el("p", null, "aviso");
+            aviso.hidden = true;
+            aprobar.addEventListener("click", async () => {
+              aprobar.disabled = rechazar.disabled = true;
+              const { error: fallo } = await db.rpc("aprobar_solicitud", { p_id_solicitud: s.id_solicitud, p_grupo: select.value });
+              if (fallo) { aviso.className = "aviso error"; aviso.textContent = "No se ha podido aceptar: " + fallo.message; aviso.hidden = false; aprobar.disabled = rechazar.disabled = false; return; }
+              cargar();
+            });
+            rechazar.addEventListener("click", async () => {
+              if (!confirmar(rechazar)) return;
+              aprobar.disabled = rechazar.disabled = true;
+              const { error: fallo } = await db.rpc("rechazar_solicitud", { p_id_solicitud: s.id_solicitud });
+              if (fallo) { aviso.className = "aviso error"; aviso.textContent = "No se ha podido rechazar: " + fallo.message; aviso.hidden = false; aprobar.disabled = rechazar.disabled = false; return; }
+              cargar();
+            });
+            li.append(campo, aprobar, rechazar, aviso);
+          }
+          lista.append(li);
+        }
+        caja.append(lista);
+      }
+
+      // Rechazar pide una segunda pulsación (sin ventanas emergentes)
+      function confirmar(boton) {
+        if (boton.dataset.confirmar === "1") return true;
+        boton.dataset.confirmar = "1";
+        boton.textContent = "Pulsa otra vez para rechazar";
+        setTimeout(() => { boton.dataset.confirmar = ""; boton.textContent = "Rechazar"; }, 4000);
+        return false;
       }
 
       // Crea un código de atleta (10 usos, 30 días) y enseña el enlace para compartir o poner en un QR

@@ -65,7 +65,7 @@ with sync_playwright() as p:
     ok("8b tipo de teclado de correo", pg.get_attribute("#entrar-email", "type") == "email" and pg.get_attribute("#entrar-email", "inputmode") == "email")
     pg.fill("#entrar-password", "bienbien1"); pg.click("#form-entrar button[type=submit]"); pg.wait_for_url("**/atleta.html", timeout=3000); pg.wait_for_timeout(400)
     ok("9 atleta entra → «Mi entrenamiento de hoy» con su sesión y tareas",
-       "Series 6x400" in txt(pg, "#sesiones-hoy") and "105 % VAM" in txt(pg, "#sesiones-hoy") and "Lucía Atleta" in txt(pg, "#usuario-nombre"))
+       "Series 6x400" in txt(pg, "#sesiones-hoy") and "105 % VAM" in txt(pg, "#sesiones-hoy") and "carrera continua" in txt(pg, "#sesiones-hoy") and "Lucía Atleta" in txt(pg, "#usuario-nombre"))
     pg.screenshot(path="pruebas/web/capturas/m_atleta.png", full_page=True)
     pg.goto(BASE + "index.html"); pg.wait_for_timeout(400)
     ok("10 sesión recordada: al volver a abrir va directo al panel", pg.url.endswith("atleta.html"))
@@ -86,7 +86,19 @@ with sync_playwright() as p:
     ok("14 crear código → código de atleta para su grupo y enlace ?codigo=",
        ins and ins[-1]["rol"] == "atleta" and ins[-1]["nombre_grupo"] == "Medio fondo" and "NUEVO12345" in txt(pg, "#grupos")
        and pg.input_value("#grupos input") == BASE + "index.html?codigo=NUEVO12345", str(ins))
+    ok("14c el panel muestra la solicitud de Pablo con su edad y su mensaje",
+       pg.is_visible("#seccion-solicitudes") and "Pablo Solicitante" in txt(pg, "#solicitudes") and "años" in txt(pg, "#solicitudes") and "martes" in txt(pg, "#solicitudes"))
+    ok("14d el correo del entrenador se muestra para compartirlo", txt(pg, "#mi-correo") == "entrena@x.es")
     pg.screenshot(path="pruebas/web/capturas/d_entrenador.png", full_page=True)
+    pg.click("text=Aceptar en el grupo"); pg.wait_for_timeout(400)
+    r = llamadas(pg, "rpc:aprobar_solicitud")
+    ok("14e «Aceptar en el grupo» → aprueba la solicitud en el grupo elegido y desaparece",
+       r and r[-1] == {"p_id_solicitud": 7, "p_grupo": "Medio fondo"} and not pg.is_visible("#seccion-solicitudes"), str(r))
+    pg.evaluate("window.__resueltas = false"); pg.reload(); pg.wait_for_timeout(500)
+    pg.click("#solicitudes >> text=Rechazar"); pg.wait_for_timeout(100)
+    ok("14f «Rechazar» pide una segunda pulsación", not llamadas(pg, "rpc:rechazar_solicitud") and "otra vez" in pg.inner_text("#solicitudes"))
+    pg.click("#solicitudes >> text=Pulsa otra vez para rechazar"); pg.wait_for_timeout(400)
+    ok("14g la segunda pulsación rechaza la solicitud", llamadas(pg, "rpc:rechazar_solicitud") == [{"p_id_solicitud": 7}])
     ok("14b sin errores de JavaScript (entrenador)", not errs, str(errs))
 
     # DOBLE ROL, PENDIENTE, MENOR
@@ -126,25 +138,44 @@ with sync_playwright() as p:
     d = s[-1]["options"]["data"] if s else {}
     ok("21 registro de atleta con código → signUp con los datos correctos",
        s and d["origen"] == "registro_cronos" and d["rol"] == "atleta" and d["codigo"] == "ATL123" and d["dni"] == "12345678Z"
-       and d["acepta_terminos"] is True and d["acepta_imagen"] is False and d["email_tutor"] is None and d["version_textos"] == "2026-12-v1"
+       and d["acepta_terminos"] is True and d["acepta_imagen"] is False and d["email_tutor"] is None and d["version_textos"] == "2026-12-v2"
        and s[-1]["options"]["emailRedirectTo"] == BASE, json.dumps(s))
     ok("21b → mensaje «Revisa tu correo»", "Revisa tu correo" in txt(pg, "#mensaje-titulo"))
     ok("21c sin errores de JavaScript (registro)", not errs, str(errs))
 
-    # REGISTRO ENTRENADOR SIN CÓDIGO / CON CÓDIGO DE ATLETA
+    # REGISTRO DE ENTRENADOR: libre, sin código
     pg, errs = nueva(b)
     pg.goto(BASE + "index.html"); pg.wait_for_timeout(200)
     pg.click("#tab-registro"); pg.click("[data-rol=entrenador]")
-    pg.fill("#reg-codigo", "ATL123"); pg.press("#reg-codigo", "Tab"); pg.wait_for_timeout(200)
-    ok("22 entrenador con código de atleta → error «este código es para atletas»", "para atletas" in txt(pg, "#err-reg-codigo"))
-    pg.check("#reg-sin-codigo")
-    ok("23 «No tengo código» → aviso de que quedará pendiente de un administrador", pg.is_visible("#bloque-solicitud") and "administrador" in txt(pg, "#aviso-solicitud"))
+    ok("22 «Soy entrenador» → sin código ni solicitud; aviso de que la cuenta queda lista",
+       not pg.is_visible("#reg-codigo") and not pg.is_visible("#reg-sin-codigo") and pg.is_visible("#aviso-entrenador"))
     pg.fill("#reg-nombre", "Entrenador Nuevo"); pg.fill("#reg-dni", "X1234567L"); pg.fill("#reg-nacimiento", "1990-01-01")
-    pg.fill("#reg-email", "ent2@x.es"); pg.fill("#reg-password", "contrasena-larga"); pg.fill("#reg-mensaje", "Entreno velocidad"); pg.check("#reg-terminos"); pg.check("#reg-imagen")
+    pg.fill("#reg-email", "ent2@x.es"); pg.fill("#reg-password", "contrasena-larga"); pg.check("#reg-terminos"); pg.check("#reg-imagen")
     pg.click("#form-registro button[type=submit]"); pg.wait_for_timeout(400)
     d = llamadas(pg, "signUp")[-1]["options"]["data"]
-    ok("24 entrenador sin código → signUp SIN código (la base de datos lo deja sin rol)", d["rol"] == "entrenador" and d["codigo"] is None and d["mensaje"] == "Entreno velocidad" and d["acepta_imagen"] is True and d["dni"] == "X1234567L")
-    ok("24b mensaje: el club tendrá que aprobar la solicitud", "aprobar" in txt(pg, "#mensaje-texto"))
+    ok("23 entrenador → signUp sin código ni correo de entrenador", d["rol"] == "entrenador" and d["codigo"] is None and d["email_entrenador"] is None and d["acepta_imagen"] is True and d["dni"] == "X1234567L", json.dumps(d))
+    ok("24 mensaje: después podrá crear sus grupos", "crear tus grupos" in txt(pg, "#mensaje-texto"))
+
+    # ATLETA SIN CÓDIGO: pide entrar a su entrenador por su correo
+    pg, errs = nueva(b)
+    pg.goto(BASE + "index.html"); pg.wait_for_timeout(200)
+    pg.click("#tab-registro"); pg.click("[data-rol=atleta]")
+    pg.fill("#reg-codigo", "ENT999"); pg.press("#reg-codigo", "Tab"); pg.wait_for_timeout(200)
+    ok("24b atleta con un código de entrenador → error", "para entrenadores" in txt(pg, "#err-reg-codigo"))
+    pg.check("#reg-sin-codigo")
+    ok("24c «No tengo código» → pide el correo del entrenador", pg.is_visible("#reg-email-entrenador") and not pg.is_visible("#reg-codigo"))
+    pg.fill("#reg-nombre", "Pablo Atleta"); pg.fill("#reg-dni", "12345678Z"); pg.fill("#reg-nacimiento", "2005-01-01")
+    pg.fill("#reg-email", "pablo@x.es"); pg.fill("#reg-password", "contrasena-larga"); pg.check("#reg-terminos")
+    pg.click("#form-registro button[type=submit]"); pg.wait_for_timeout(300)
+    ok("24d sin correo del entrenador → error", "correo de tu entrenador" in txt(pg, "#err-reg-email-entrenador") and not llamadas(pg, "signUp"))
+    pg.fill("#reg-email-entrenador", "nadie@x.es"); pg.click("#form-registro button[type=submit]"); pg.wait_for_timeout(300)
+    ok("24e correo que no es de un entrenador → error y no se envía", "No hay ningún entrenador" in txt(pg, "#err-reg-email-entrenador") and not llamadas(pg, "signUp"))
+    pg.fill("#reg-email-entrenador", "entrena@x.es"); pg.fill("#reg-mensaje", "Entreno contigo los martes")
+    pg.click("#form-registro button[type=submit]"); pg.wait_for_timeout(400)
+    d = llamadas(pg, "signUp")[-1]["options"]["data"]
+    ok("24f atleta sin código → signUp con el correo del entrenador y sin código",
+       d["rol"] == "atleta" and d["codigo"] is None and d["email_entrenador"] == "entrena@x.es" and d["mensaje"] == "Entreno contigo los martes", json.dumps(d))
+    ok("24g mensaje: su entrenador tendrá que aprobarla", "tu entrenador tendrá que aprobar" in txt(pg, "#mensaje-texto"))
 
     # MENOR DE 14
     pg, errs = nueva(b)
@@ -180,6 +211,13 @@ with sync_playwright() as p:
     pg, errs = nueva(b)
     pg.goto(BASE + "nueva-contrasena.html"); pg.wait_for_timeout(2000)
     ok("31 nueva-contrasena.html sin enlace válido → «El enlace no es válido»", pg.is_visible("#vista-sin-enlace"))
+
+    # PRIVACIDAD: contacto de los autores
+    pg, errs = nueva(b)
+    pg.goto(BASE + "privacidad.html"); pg.wait_for_timeout(300)
+    ok("31b privacidad.html muestra el correo de contacto y no menciona ningún club",
+       "gsimalpenado@gmail.com" in pg.inner_text("main") and pg.get_attribute("a[data-contacto]", "href") == "mailto:gsimalpenado@gmail.com"
+       and "tu entrenador" in pg.inner_text("main").lower() and " club." not in pg.inner_text("main"))
 
     # ACCESIBILIDAD
     for pagina in ["index.html", "index.html?codigo=ATL123"]:

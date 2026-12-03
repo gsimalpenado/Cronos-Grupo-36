@@ -51,7 +51,7 @@
       // sesiones + sus tareas en una sola consulta (tareas(...) = tabla relacionada)
       const { data, error } = await db
         .from("sesiones")
-        .select("id_sesion, nombre_sesion, fecha, hora, tipo_sesion, volumen_km, tareas(nombre_tarea, nombre_ejercicio, parte_sesion, repeticiones, km, duracion, porcentaje_vam, porcentaje_1rm)")
+        .select("id_sesion, nombre_sesion, fecha, hora, tipo_sesion, volumen_km, tareas(nombre_tarea, parte_sesion, repeticiones, km, duracion, porcentaje_vam, porcentaje_1rm, ejercicios(nombre_ejercicio))")
         .gte("fecha", hoy).lte("fecha", hoyTexto(7))
         .order("fecha").order("hora");
       if (error) return avisoGeneral("No se han podido cargar tus sesiones: " + error.message);
@@ -72,7 +72,8 @@
           if (s.tareas && s.tareas.length) {
             const ul = el("ul", null, "tareas");
             for (const t of s.tareas) {
-              const partes = [t.nombre_tarea, t.nombre_ejercicio !== t.nombre_tarea ? t.nombre_ejercicio : null,
+              const ejercicio = t.ejercicios ? t.ejercicios.nombre_ejercicio : null;
+              const partes = [t.nombre_tarea, ejercicio !== t.nombre_tarea ? ejercicio : null,
                               t.repeticiones ? t.repeticiones + " rep." : null, t.km ? t.km + " km" : null,
                               t.duracion, t.porcentaje_vam ? t.porcentaje_vam + " % VAM" : null,
                               t.porcentaje_1rm ? t.porcentaje_1rm + " % 1RM" : null].filter(Boolean);

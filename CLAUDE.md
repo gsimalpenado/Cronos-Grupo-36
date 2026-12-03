@@ -1,4 +1,4 @@
-# CRONOS · App de planificación y gestión de clubs de atletismo
+# CRONOS · App de planificación de entrenamientos de atletismo
 
 Proyecto del grupo 36 de *Métodos científicos de la Actividad Física y del Deporte*.
 
@@ -42,10 +42,10 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 |---|---|
 | `index.html` + `js/acceso.js` | Acceso: entrar (contraseña, enlace mágico, contraseña olvidada) y crear cuenta (con código o solicitud) |
 | `atleta.html` | Panel del atleta: «Mi entrenamiento de hoy» |
-| `entrenador.html` | Panel del entrenador o admin: «Mis grupos / semana» y códigos de invitación |
+| `entrenador.html` | Panel del entrenador o admin: «Mis grupos / semana», solicitudes de atletas y códigos de invitación |
 | `nueva-contrasena.html`, `privacidad.html`, `404.html` | Páginas auxiliares |
-| `config.js` | Configuración del club (nombre, logo, Supabase, versión de textos legales) |
-| `css/marca.css` | Colores del club. `css/estilos.css`: estilos comunes, primero móvil |
+| `config.js` | Configuración de la app (nombre, logo, contacto, Supabase, versión de textos legales) |
+| `css/marca.css` | Colores de la app. `css/estilos.css`: estilos comunes, primero móvil |
 | `js/comun.js` | Conexión (`Cronos.db`), roles (`Cronos.cargarCuenta`) y panel de cada rol (`Cronos.panelDe`) |
 | `js/panel.js` | Común a los paneles: `Cronos.abrirPanel("atleta" \| "entrenador")` |
 
@@ -73,6 +73,7 @@ esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuen
 sin rol no ve nada.
 
 **Primera administradora:** Anele (cuenta `anelefranqueiralamas@gmail.com`).
+**Contacto de la app** (privacidad y soporte): `gsimalpenado@gmail.com`.
 
 ## Modelo de datos
 

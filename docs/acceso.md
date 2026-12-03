@@ -10,19 +10,19 @@ que hay detrás (roles, códigos, solicitudes, consentimientos) está explicada 
 |---|---|
 | `index.html` | **Acceso.** Pestañas «Entrar» y «Crear cuenta». Si ya hay sesión, manda al panel que toca |
 | `atleta.html` | Panel provisional del atleta: **Mi entrenamiento de hoy** y los próximos 7 días |
-| `entrenador.html` | Panel provisional del entrenador o admin: **Mis grupos / semana**, crear grupos y crear códigos de invitación |
+| `entrenador.html` | Panel provisional del entrenador o admin: **Mis grupos / semana**, **aceptar o rechazar solicitudes** de atletas, crear grupos y crear códigos de invitación |
 | `nueva-contrasena.html` | A donde lleva el correo de «¿Olvidaste tu contraseña?» |
-| `privacidad.html` | Términos y política de privacidad (**borrador**: el club tiene que completarlo) |
+| `privacidad.html` | Términos y política de privacidad: cada entrenador es responsable de los datos de sus atletas; los autores de la app, de la herramienta (contacto en `config.js`) |
 | `404.html` | Dirección que no existe |
 
 ## Archivos de apoyo
 
 | Archivo | Qué hace |
 |---|---|
-| `config.js` | **Configuración del club:** nombre, logo, conexión con Supabase, dirección de la web, versión de los textos legales y edad mínima sin tutor |
-| `css/marca.css` | **Colores del club.** Cambiándolos cambia toda la app |
+| `config.js` | **Configuración de la app:** nombre, logo, correo de contacto, conexión con Supabase, dirección de la web, versión de los textos legales y edad mínima sin tutor |
+| `css/marca.css` | **Colores de la app.** Cambiándolos cambia toda la app |
 | `css/estilos.css` | Estilos comunes, pensados primero para el móvil |
-| `js/comun.js` | Conexión con Supabase, nombre y logo del club, «¿quién ha entrado y qué roles tiene?» y «¿a qué panel va?» |
+| `js/comun.js` | Conexión con Supabase, nombre y logo de la app, «¿quién ha entrado y qué roles tiene?» y «¿a qué panel va?» |
 | `js/acceso.js` | Todo lo de `index.html`: entrar, enlace mágico, contraseña olvidada y crear cuenta |
 | `js/panel.js` | Común a los dos paneles: comprueba la sesión y el rol, y rellena la cabecera |
 
@@ -50,21 +50,24 @@ correo existe o no**.
 1. Dos tarjetas: **Soy atleta** o **Soy entrenador**.
 2. Datos mínimos: nombre, DNI o NIE (se comprueba la letra), fecha de nacimiento,
    correo y contraseña (mínimo 8 caracteres).
-3. **Código de invitación.** Se comprueba al escribirlo (`comprobar_codigo`) y
-   dice a qué grupo entrarás. Un código de atleta no sirve para entrenador, ni al
-   revés.
+3. **Entrenador:** no necesita nada más. En cuanto confirma su correo, su cuenta
+   está lista y puede crear grupos e invitar a sus atletas.
+4. **Atleta con código.** El código se comprueba al escribirlo
+   (`comprobar_codigo`) y dice a qué grupo entrarás.
    - También puede venir en la dirección, para usarlo en un **QR**:
      `https://cronos-grupo-36.gsimalpenado.workers.dev/index.html?codigo=XXXX`.
      Abre directamente «Crear cuenta» con el código puesto.
    - Los entrenadores crean estos códigos desde su panel (10 usos, 30 días).
-4. **Sin código:** se marca «No tengo código» y se envía una **solicitud de
-   alta**. La cuenta queda sin rol, es decir, sin acceso, hasta que la aprueben.
-   **Un entrenador nunca se da de alta solo.**
-5. **Menor de 14 años:** aparece el campo del correo del tutor, que es
+5. **Atleta sin código:** marca «No tengo código» y escribe el **correo de su
+   entrenador**. La página comprueba que es un entrenador de Cronos
+   (`existe_entrenador`, que solo responde sí o no). La solicitud le llega a
+   **ese entrenador**, que la acepta en su panel eligiendo uno de sus grupos, o
+   la rechaza. Hasta entonces la cuenta no tiene acceso.
+6. **Menor de 14 años:** aparece el campo del correo del tutor, que es
    obligatorio y distinto del suyo. La cuenta queda pendiente de consentimiento.
-6. **Privacidad:** dos casillas **sin marcar**. Términos y privacidad
+7. **Privacidad:** dos casillas **sin marcar**. Términos y privacidad
    (obligatoria) y uso de imagen (opcional). Se guarda qué aceptó y cuándo.
-7. **Verificación del correo obligatoria:** Supabase envía un email y hasta
+8. **Verificación del correo obligatoria:** Supabase envía un email y hasta
    pulsarlo no se puede entrar.
 
 **El rol lo asigna la base de datos**, no la página: el trigger
@@ -102,33 +105,31 @@ La *secret key* no se usa en ningún sitio.
 (`pruebas/web/supabase_simulado.js`) y recorre 49 casos: entrar bien y mal,
 correo sin confirmar, contraseña olvidada, enlace mágico, sesión recordada,
 paneles por rol, doble rol, solicitud pendiente, menor, registro con código por
-URL, errores de cada campo, entrenador sin código, registro cerrado, nueva
-contraseña y accesibilidad. Las instrucciones están al principio del archivo.
+URL, errores de cada campo, entrenador sin código, atleta que pide entrar a su
+entrenador, aceptar y rechazar solicitudes, registro cerrado, nueva contraseña
+y accesibilidad. Las instrucciones están al principio del archivo.
 
 ### A mano, con Supabase de verdad
 
 Cuando se active el registro (Authentication → Sign In / Providers → **Allow
-new users to sign up**):
+new users to sign up**). Hacen falta tres correos distintos:
 
-1. **Entrenador sin código → bloqueado.** Crear cuenta → Soy entrenador → «No
-   tengo código». Confirmar el correo y entrar: debe salir «Solicitud pendiente
-   de aprobación».
-2. **Aprobarlo.** Hasta que exista el panel de administración, en Supabase →
-   SQL Editor, actuando como la cuenta de admin (Anele):
-   ```sql
-   select set_config('request.jwt.claims', json_build_object('sub',
-     (select id from auth.users where email = 'anelefranqueiralamas@gmail.com'))::text, false);
-   select aprobar_solicitud(id_solicitud) from solicitudes_alta where estado = 'pendiente';
-   ```
-   La primera línea le dice a la base de datos «quien pide esto es Anele», y
-   `aprobar_solicitud` comprueba que es admin. Al volver a entrar, el entrenador
-   va a «Mis grupos».
-3. **Atleta con código.** El entrenador crea un grupo y un código desde su
-   panel. Abrir el enlace `…?codigo=…` en otro navegador, registrarse, confirmar
-   el correo y entrar: debe ir a «Mi entrenamiento de hoy».
-4. **Recuperar contraseña.** «¿Olvidaste tu contraseña?», abrir el correo,
+1. **Entrenador.** Crear cuenta → Soy entrenador. Confirmar el correo y entrar:
+   debe ir a «Mis grupos». Crear un grupo.
+2. **Atleta con código.** En el panel del entrenador, «Crear código para invitar
+   atletas». Abrir el enlace `…?codigo=…` en otro navegador (o en incógnito),
+   registrarse, confirmar el correo y entrar: debe ir a «Mi entrenamiento de hoy».
+3. **Atleta sin código.** Crear cuenta → Soy atleta → «No tengo código» → el
+   correo del entrenador del paso 1. Confirmar y entrar: debe salir «Solicitud
+   pendiente de aprobación».
+4. **El entrenador la acepta.** En su panel aparece «Solicitudes para entrar en
+   tus grupos»: elegir el grupo y «Aceptar en el grupo». El atleta del paso 3
+   vuelve a entrar y ya va a «Mi entrenamiento de hoy».
+5. **Correo de entrenador equivocado.** Repetir el paso 3 con un correo que no
+   sea de un entrenador: la página avisa y no crea la cuenta.
+6. **Recuperar contraseña.** «¿Olvidaste tu contraseña?», abrir el correo,
    poner una nueva y entrar con ella.
-5. **Menor de 14.** Registrarse con una fecha de hace 12 años: pide el correo
+7. **Menor de 14.** Registrarse con una fecha de hace 12 años: pide el correo
    del tutor y, al entrar, sale el mensaje del permiso.
 
 Para ver qué se ha guardado: Table Editor → `perfiles`, `roles_usuario`,
@@ -162,8 +163,7 @@ Supabase lo trae, pero hay que configurarlo. **No está activado.**
   enviar el email (con una Edge Function o un servicio de correo) y la página
   donde el tutor confirma.
 - **Pantalla de bienvenida** con especialidad, categoría, licencia, marcas y foto.
-- **Panel de administración:** aprobar solicitudes, crear códigos de entrenador
-  y nombrar admins.
+- **Panel de administración:** nombrar admins y ayudar con cuentas sin perfil.
 - **Servidor de correo propio (SMTP).** El gratuito de Supabase envía muy pocos
   correos por hora.
 - **Verificación en dos pasos** para entrenadores, **huella / Face ID**

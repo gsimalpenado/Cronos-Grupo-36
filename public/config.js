@@ -1,8 +1,8 @@
 // =====================================================================
-// CONFIGURACIÓN DEL CLUB
-// Todo lo que cambia de un club a otro está aquí (y los colores, en
-// css/marca.css). Para usar la app en otro club basta con editar estos
-// dos archivos.
+// CONFIGURACIÓN DE LA APP
+// Nombre, logo, conexión y textos legales están aquí (y los colores, en
+// css/marca.css). Para cambiar el aspecto de la app basta con editar
+// estos dos archivos.
 //
 // Nada de esto es secreto: la URL y la clave "publishable" de Supabase
 // están pensadas para ir en la página. Lo que protege los datos son las
@@ -10,8 +10,11 @@
 // =====================================================================
 window.CRONOS = {
   // Nombre que se ve en la cabecera y en los textos
-  nombreClub: "Club de Atletismo Cronos",
+  nombreApp: "Cronos",
   nombreCorto: "CRONOS",
+
+  // Contacto de los autores de la app (soporte técnico y privacidad)
+  contacto: "gsimalpenado@gmail.com",
 
   // Logo: ruta a una imagen dentro de public/ (por ejemplo "img/logo-cronos.png").
   // Si es null, se muestra el nombre corto como logo de texto.
@@ -27,7 +30,7 @@ window.CRONOS = {
 
   // Versión de los textos legales (privacidad.html). Se guarda con cada
   // consentimiento: si cambiáis el texto, subid la versión.
-  versionTextos: "2026-12-v1",
+  versionTextos: "2026-12-v2",
 
   // Por debajo de esta edad hace falta el consentimiento de madre, padre o
   // tutor (LOPDGDD, art. 7). Debe coincidir con la base de datos.
