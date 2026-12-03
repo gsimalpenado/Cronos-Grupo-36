@@ -1,0 +1,16 @@
+<!-- Supabase → Authentication → Email Templates → «Invite user» (solo si un admin invita desde el panel de Supabase) -->
+<div style="font-family: Arial, Helvetica, sans-serif; max-width: 520px; margin: 0 auto; color: #16131f; font-size: 16px; line-height: 1.5;">
+  <div style="background: #16131f; color: #ffffff; padding: 16px 20px; font-size: 22px; font-weight: bold; letter-spacing: 2px;">CRONOS</div>
+  <div style="padding: 24px 20px; border: 1px solid #d9d4e6; border-top: 0;">
+    <h1 style="font-size: 22px; margin: 0 0 16px;">Te han invitado a Cronos</h1>
+    <p>El Club de Atletismo Cronos te ha invitado a su app de entrenamientos con el correo <strong>{{ .Email }}</strong>.</p>
+    <p>Pulsa el botón para aceptar la invitación.</p>
+    <p style="margin: 28px 0;">
+      <a href="{{ .ConfirmationURL }}" style="background: #c2380f; color: #ffffff; padding: 14px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">Aceptar la invitación</a>
+    </p>
+    <p style="font-size: 14px; color: #4d495f;">Si el botón no funciona, copia este enlace en el navegador:<br>
+      <a href="{{ .ConfirmationURL }}" style="color: #c2380f; word-break: break-all;">{{ .ConfirmationURL }}</a></p>
+    <p style="font-size: 14px; color: #4d495f;">Si no esperabas esta invitación, ignora este correo.</p>
+  </div>
+  <p style="font-size: 12px; color: #4d495f; padding: 12px 20px;">Club de Atletismo Cronos · Este correo se envía automáticamente; no hace falta responder.</p>
+</div>
