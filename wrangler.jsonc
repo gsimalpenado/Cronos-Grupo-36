@@ -1,0 +1,20 @@
+// Configuración de Cloudflare para publicar la web de Cronos.
+// Cloudflare lee este archivo cada vez que hay un cambio en "main" y
+// publica lo que hay en la carpeta public/ (y nada más del repositorio).
+{
+  // Nombre del proyecto en Cloudflare (Workers & Pages → cronos-grupo-36)
+  "name": "cronos-grupo-36",
+
+  // Versión de las reglas de Cloudflare con la que se probó la web
+  "compatibility_date": "2026-11-19",
+
+  // Web estática: no hay código de servidor, solo archivos
+  "assets": {
+    "directory": "./public",
+    // Si alguien abre una dirección que no existe, se devuelve public/404.html
+    "not_found_handling": "404-page"
+  },
+
+  // Dirección gratuita del tipo cronos-grupo-36.<cuenta>.workers.dev
+  "workers_dev": true
+}

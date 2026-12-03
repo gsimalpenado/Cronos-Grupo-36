@@ -25,7 +25,11 @@ Una app para que el club de atletismo **Cronos** organice su día a día:
 - Página estática con **HTML, CSS y JavaScript**, sin paso de compilación
   (nada de npm, bundlers ni frameworks).
 - Base de datos en **Supabase** (PostgreSQL), usando **supabase-js cargado desde CDN**.
-- Publicada en **Cloudflare Pages**.
+- Publicada en **Cloudflare** (Workers con archivos estáticos, proyecto
+  `cronos-grupo-36`). Cada cambio que entra en `main` se publica solo.
+- **La web vive en `public/`**: solo esa carpeta se publica (lo indica
+  `wrangler.jsonc`). El SQL, la documentación y este archivo no son públicos.
+  Toda página, imagen, CSS o JS nuevo va dentro de `public/`.
 
 ## Supabase
 
