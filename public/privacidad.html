@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CRONOS · Términos y privacidad</title>
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <a class="marca" href="index.html" data-marca aria-label="Inicio"></a>
+  </header>
+
+  <main>
+    <article class="tarjeta">
+      <p class="aviso info"><strong>Borrador para revisar con el club.</strong>
+        Los datos marcados con [corchetes] los tiene que completar el club antes de abrir el registro.
+        Si cambiáis este texto, subid <code>versionTextos</code> en <code>config.js</code>.</p>
+
+      <h1>Términos de uso y política de privacidad</h1>
+      <p class="muted">Versión 2026-12-v1</p>
+
+      <h2>Quién trata tus datos</h2>
+      <p><span data-nombre-club></span> [NIF del club, dirección y correo de contacto].</p>
+
+      <h2>Qué datos guardamos</h2>
+      <ul>
+        <li>Para crear tu cuenta: nombre y apellidos, DNI o NIE, fecha de nacimiento y correo electrónico.</li>
+        <li>Si eres atleta: tu grupo, tus sesiones de entrenamiento, los resultados de tus tests (VAM, 1RM)
+            y tus inscripciones y resultados en competiciones.</li>
+        <li>Si tienes menos de 14 años: el correo de tu madre, padre o tutor.</li>
+        <li>Qué has aceptado en este formulario y cuándo.</li>
+      </ul>
+
+      <h2>Para qué los usamos</h2>
+      <p>Para organizar los entrenamientos, los tests y las competiciones del club, y para que tú y tu
+         entrenador podáis consultarlos. No los vendemos ni los usamos para publicidad.</p>
+
+      <h2>Quién puede verlos</h2>
+      <p>Tú, tu entrenador y los administradores del club. Tus compañeros de grupo no ven tus datos personales.</p>
+
+      <h2>Base legal</h2>
+      <p>Tu consentimiento al crear la cuenta y la relación como miembro del club. Para menores de 14 años,
+         el consentimiento de su madre, padre o tutor (art. 7 de la Ley Orgánica 3/2018).</p>
+
+      <h2>Fotos y vídeos (opcional)</h2>
+      <p>Solo si marcas la casilla, el club podrá usar fotos o vídeos en los que aparezcas en sus canales
+         [indicar cuáles]. Puedes retirar este permiso cuando quieras.</p>
+
+      <h2>Cuánto tiempo</h2>
+      <p>Mientras seas miembro del club y [plazo] después, salvo que pidas antes que se borren.</p>
+
+      <h2>Dónde se guardan</h2>
+      <p>En servidores de Supabase en la Unión Europea (París).</p>
+
+      <h2>Tus derechos</h2>
+      <p>Puedes pedir ver, corregir o borrar tus datos, limitar su uso, llevártelos o retirar tu consentimiento
+         escribiendo a [correo del club]. Si no estás conforme, puedes reclamar ante la Agencia Española de
+         Protección de Datos (www.aepd.es).</p>
+
+      <a class="boton secundario" href="index.html">Volver</a>
+    </article>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/comun.js"></script>
+</body>
+</html>

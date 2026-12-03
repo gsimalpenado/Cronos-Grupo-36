@@ -1,0 +1,68 @@
+// Supabase simulado para las pruebas. Guarda cada llamada en window.__llamadas.
+(function () {
+  const hoy = (() => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })();
+  const CUENTAS = {
+    "atleta@x.es":     { pass: "bienbien1", id: "u-atleta", perfil: { nombre_apellidos: "Lucía Atleta", estado: "activo", dni: "11111111H" }, roles: ["atleta"] },
+    "entrena@x.es":    { pass: "bienbien1", id: "u-ent", perfil: { nombre_apellidos: "Marta Entrenadora", estado: "activo", dni: "22222222J" }, roles: ["entrenador"] },
+    "doble@x.es":      { pass: "bienbien1", id: "u-doble", perfil: { nombre_apellidos: "Doble Rol", estado: "activo", dni: "33333333P" }, roles: ["atleta", "entrenador"] },
+    "pendiente@x.es":  { pass: "bienbien1", id: "u-pend", perfil: { nombre_apellidos: "Pendiente", estado: "activo", dni: "44444444A" }, roles: [], solicitud: { rol_solicitado: "entrenador", estado: "pendiente" } },
+    "menor@x.es":      { pass: "bienbien1", id: "u-menor", perfil: { nombre_apellidos: "Menor", estado: "pendiente_consentimiento", dni: "55555555K" }, roles: ["atleta"] },
+    "sinconfirmar@x.es": { pass: "bienbien1", noConfirmado: true },
+  };
+  const CODIGOS = { ATL123: { rol: "atleta", nombre_grupo: "Medio fondo" }, ENT999: { rol: "entrenador", nombre_grupo: null } };
+  const DATOS = {
+    sesiones: [
+      { id_sesion: "s1", nombre_sesion: "Series 6x400", fecha: hoy, hora: "18:00:00", tipo_sesion: "series", volumen_km: 6, nombre_grupo: "Medio fondo",
+        tareas: [{ nombre_tarea: "Calentamiento", nombre_ejercicio: "carrera", parte_sesion: "calentamiento", repeticiones: null, km: 2, duracion: null, porcentaje_vam: 70, porcentaje_1rm: null },
+                 { nombre_tarea: "400 m", nombre_ejercicio: "carrera", parte_sesion: "parte principal", repeticiones: 6, km: 0.4, duracion: null, porcentaje_vam: 105, porcentaje_1rm: null }] },
+    ],
+    grupos_entrenamiento: [{ nombre_grupo: "Medio fondo", especialidad: "800-1500" }],
+    atletas: [{ nombre_grupo: "Medio fondo" }, { nombre_grupo: "Medio fondo" }],
+  };
+  window.__llamadas = [];
+  const anotar = (q, a) => window.__llamadas.push({ q, a: JSON.parse(JSON.stringify(a ?? null)) });
+  const guardada = () => JSON.parse(localStorage.getItem("stub-sesion") || "null");
+  let oyentes = [];
+
+  function consulta(tabla) {
+    const filtros = {}; let modo = "select", filas = null;
+    const sesion = guardada(); const c = sesion && Object.values(CUENTAS).find((x) => x.id === sesion.user.id);
+    const resolver = () => {
+      if (modo === "insert") return { data: { codigo: "NUEVO12345", caduca_en: new Date(Date.now() + 30*864e5).toISOString() }, error: null };
+      if (tabla === "perfiles") return { data: c ? c.perfil : null, error: null };
+      if (tabla === "roles_usuario") return { data: (c ? c.roles : []).map((rol) => ({ rol })), error: null };
+      if (tabla === "solicitudes_alta") return { data: c && c.solicitud ? [c.solicitud] : [], error: null };
+      return { data: DATOS[tabla] || [], error: null };
+    };
+    const q = {
+      select() { return q; }, eq(k, v) { filtros[k] = v; return q; }, order() { return q; }, limit() { return q; },
+      gte() { return q; }, lte() { return q; },
+      insert(f) { modo = "insert"; filas = f; anotar("insert:" + tabla, f); return q; },
+      maybeSingle() { return Promise.resolve(resolver()); }, single() { return Promise.resolve(resolver()); },
+      then(ok, ko) { return Promise.resolve(resolver()).then(ok, ko); },
+    };
+    return q;
+  }
+
+  window.supabase = { createClient: () => ({
+    from: consulta,
+    rpc: async (f, args) => { anotar("rpc:" + f, args); return { data: CODIGOS[(args.p_codigo || "").toUpperCase()] || null, error: null }; },
+    auth: {
+      getSession: async () => ({ data: { session: guardada() } }),
+      onAuthStateChange: (f) => { oyentes.push(f); setTimeout(() => f("INITIAL_SESSION", guardada()), 0); return { data: { subscription: { unsubscribe() {} } } }; },
+      signInWithPassword: async ({ email, password }) => {
+        anotar("signInWithPassword", { email });
+        const c = CUENTAS[email];
+        if (c && c.noConfirmado) return { data: {}, error: { message: "Email not confirmed" } };
+        if (!c || c.pass !== password) return { data: {}, error: { message: "Invalid login credentials" } };
+        const s = { user: { id: c.id, email } }; localStorage.setItem("stub-sesion", JSON.stringify(s));
+        return { data: { session: s }, error: null };
+      },
+      signUp: async (a) => { anotar("signUp", a); if (window.__registroCerrado) return { data: {}, error: { message: "Signups not allowed for this instance" } }; return { data: { user: { id: "nuevo" } }, error: null }; },
+      signInWithOtp: async (a) => { anotar("signInWithOtp", a); return { error: null }; },
+      resetPasswordForEmail: async (email, o) => { anotar("resetPasswordForEmail", { email, o }); return { error: null }; },
+      updateUser: async (a) => { anotar("updateUser", { password: a.password ? "***" : null }); return { error: null }; },
+      signOut: async () => { localStorage.removeItem("stub-sesion"); },
+    },
+  }) };
+})();

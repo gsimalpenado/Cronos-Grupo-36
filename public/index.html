@@ -3,406 +3,189 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CRONOS · Atletas</title>
-
-  <!-- Tipografías: Bricolage Grotesque para títulos, Figtree para el texto -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;500;600&display=swap">
-
-  <!-- ============================================================
-       ESTILOS
-       Las variables (--naranja, --fondo…) se definen una vez y se
-       reutilizan; si queréis cambiar un color, se cambia solo aquí.
-       ============================================================ -->
-  <style>
-    :root {
-      --fondo: #f6f4fb;
-      --tinta: #1e1b2e;
-      --gris: #5f5b73;
-      --linea: #e7e3f0;
-      --naranja: #cf3e17;
-      --naranja-oscuro: #a8310f;
-      --naranja-suave: #ffe6da;
-      --verde-suave: #d3f2e2;
-      --rojo-suave: #fde2e2;
-    }
-
-    * { box-sizing: border-box; }
-
-    /* Lo que tiene el atributo hidden no se ve nunca, aunque otra regla diga display:flex */
-    [hidden] { display: none !important; }
-
-    body {
-      margin: 0;
-      font-family: "Figtree", system-ui, sans-serif;
-      background: var(--fondo);
-      color: var(--tinta);
-      line-height: 1.5;
-    }
-
-    h1, h2 { font-family: "Bricolage Grotesque", system-ui, sans-serif; margin: 0; }
-
-    /* Cabecera */
-    header {
-      background: var(--tinta);
-      color: white;
-      padding: 1rem 1.5rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-    header h1 { font-size: 1.5rem; letter-spacing: .04em; }
-    header h1 span { color: #ff8a5c; }
-    #usuario { font-size: .9rem; color: #cfcbe0; display: flex; align-items: center; gap: .75rem; }
-
-    main { max-width: 64rem; margin: 0 auto; padding: 1.5rem; }
-
-    /* Tarjetas blancas */
-    .tarjeta {
-      background: white;
-      border: 1px solid var(--linea);
-      border-radius: 1rem;
-      padding: 1.5rem;
-      margin-bottom: 1.5rem;
-    }
-    .tarjeta h2 { font-size: 1.25rem; margin-bottom: 1rem; }
-
-    /* Formularios */
-    form { display: grid; gap: 1rem; }
-    .rejilla { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
-    label { display: grid; gap: .3rem; font-size: .85rem; font-weight: 600; color: var(--gris); }
-    input, select {
-      font: inherit;
-      padding: .6rem .75rem;
-      border: 1px solid var(--linea);
-      border-radius: .6rem;
-      background: white;
-      color: var(--tinta);
-    }
-    input:focus, select:focus { outline: 2px solid var(--naranja); outline-offset: 1px; }
-
-    button {
-      font: inherit;
-      font-weight: 600;
-      padding: .65rem 1.25rem;
-      border: none;
-      border-radius: .6rem;
-      background: var(--naranja);
-      color: white;
-      cursor: pointer;
-      justify-self: start;
-    }
-    button:hover { background: var(--naranja-oscuro); }
-    button:disabled { opacity: .6; cursor: wait; }
-    button.secundario { background: transparent; color: white; border: 1px solid #5f5b73; padding: .35rem .8rem; }
-
-    /* Avisos de éxito y error */
-    .aviso { padding: .75rem 1rem; border-radius: .6rem; font-size: .9rem; }
-    .aviso.ok { background: var(--verde-suave); }
-    .aviso.error { background: var(--rojo-suave); }
-
-    /* Tabla de atletas */
-    .tabla-scroll { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-    th { text-align: left; color: var(--gris); font-weight: 600; padding: .6rem; border-bottom: 2px solid var(--linea); white-space: nowrap; }
-    td { padding: .6rem; border-bottom: 1px solid var(--linea); }
-    .etiqueta { background: var(--naranja-suave); color: var(--naranja-oscuro); padding: .1rem .5rem; border-radius: 1rem; font-size: .8rem; }
-    .vacio { color: var(--gris); text-align: center; padding: 2rem; }
-
-    #pantalla-login { max-width: 24rem; margin: 3rem auto; }
-    #aviso-general { margin-bottom: 1.5rem; }
-  </style>
+  <meta name="theme-color" content="#16131f">
+  <title>CRONOS · Acceso</title>
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
 
-  <header>
-    <h1>CRON<span>O</span>S</h1>
-    <div id="usuario" hidden>
-      <span id="usuario-email"></span>
-      <button class="secundario" id="boton-salir">Salir</button>
-    </div>
+  <header class="cabecera">
+    <a class="marca" href="index.html" data-marca aria-label="Inicio"></a>
   </header>
 
   <main>
-    <!-- Si algo falla al arrancar (sin internet, librería bloqueada…), se explica aquí -->
-    <div id="aviso-general" class="aviso error" hidden></div>
+    <!-- Avisos generales (sin conexión, enlace del email caducado…) -->
+    <p id="aviso-general" class="aviso error" role="alert" hidden></p>
 
-    <!-- ==========================================================
-         PANTALLA 1: INICIO DE SESIÓN
-         Solo los entrenadores con cuenta pueden entrar. Las cuentas
-         se crean en Supabase → Authentication → Users.
-         ========================================================== -->
-    <section id="pantalla-login" class="tarjeta">
-      <h2>Entrar</h2>
-      <form id="form-login">
-        <label>Correo electrónico
-          <input type="email" name="email" required autocomplete="username">
-        </label>
-        <label>Contraseña
-          <input type="password" name="password" required autocomplete="current-password">
-        </label>
-        <button type="submit">Entrar</button>
-        <div id="aviso-login" class="aviso error" hidden></div>
-      </form>
-    </section>
+    <!-- =============================================================
+         TARJETA DE ACCESO: dos pestañas, "Entrar" y "Crear cuenta"
+         ============================================================= -->
+    <section id="vista-acceso" class="tarjeta" hidden>
+      <h1 class="solo-lector">Acceso a <span data-nombre-club></span></h1>
 
-    <!-- ==========================================================
-         PANTALLA 2: ATLETAS (solo con sesión iniciada)
-         ========================================================== -->
-    <section id="pantalla-app" hidden>
+      <div class="pestanas" role="tablist" aria-label="Entrar o crear una cuenta">
+        <button class="pestana" role="tab" id="tab-entrar" aria-controls="panel-entrar" aria-selected="true">Entrar</button>
+        <button class="pestana" role="tab" id="tab-registro" aria-controls="panel-registro" aria-selected="false" tabindex="-1">Crear cuenta</button>
+      </div>
 
-      <div class="tarjeta">
-        <h2>Nuevo atleta</h2>
-        <form id="form-atleta">
-          <div class="rejilla">
-            <label>DNI *
-              <input name="dni_atleta" required maxlength="20" placeholder="12345678A">
-            </label>
-            <label>Nombre y apellidos *
-              <input name="nombre_apellidos" required maxlength="120">
-            </label>
-            <label>Fecha de nacimiento
-              <input type="date" name="fecha_nacimiento">
-            </label>
-            <label>Sexo
-              <select name="sexo">
-                <option value="">—</option>
-                <option value="femenino">Femenino</option>
-                <option value="masculino">Masculino</option>
-              </select>
-            </label>
-            <label>Categoría deportiva
-              <input name="categoria_deportiva" placeholder="sub18, sub20, absoluta…">
-            </label>
-            <label>Grupo de entrenamiento
-              <select name="nombre_grupo" id="select-grupo">
-                <option value="">Sin grupo</option>
-              </select>
-            </label>
+      <!-- ===================== ENTRAR ===================== -->
+      <div id="panel-entrar" role="tabpanel" aria-labelledby="tab-entrar">
+        <form id="form-entrar" novalidate>
+          <div class="campo">
+            <label for="entrar-email">Correo electrónico</label>
+            <input id="entrar-email" name="email" type="email" inputmode="email"
+                   autocomplete="username" required aria-describedby="err-entrar-email">
+            <p class="error-campo" id="err-entrar-email" aria-live="polite"></p>
           </div>
-          <button type="submit">Guardar atleta</button>
-          <div id="aviso-atleta" class="aviso" hidden></div>
+
+          <div class="campo">
+            <label for="entrar-password">Contraseña</label>
+            <div class="con-boton">
+              <input id="entrar-password" name="password" type="password"
+                     autocomplete="current-password" required aria-describedby="err-entrar-password">
+              <button type="button" class="boton secundario pequeno" data-mostrar="entrar-password"
+                      aria-controls="entrar-password" aria-pressed="false">Mostrar</button>
+            </div>
+            <p class="error-campo" id="err-entrar-password" aria-live="polite"></p>
+          </div>
+
+          <button type="submit" class="boton">Entrar</button>
+          <button type="button" class="enlace-boton" id="boton-olvido">¿Olvidaste tu contraseña?</button>
+          <p id="aviso-entrar" class="aviso" role="status" hidden></p>
+
+          <p class="separador">o</p>
+          <button type="button" class="boton secundario" id="boton-enlace">Recibir un enlace de acceso por email</button>
+          <p class="ayuda">Te enviamos un enlace al correo de arriba y entras sin escribir la contraseña.</p>
         </form>
       </div>
 
-      <div class="tarjeta">
-        <h2>Atletas del club</h2>
-        <div class="tabla-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>DNI</th>
-                <th>Nombre y apellidos</th>
-                <th>Nacimiento</th>
-                <th>Sexo</th>
-                <th>Categoría</th>
-                <th>Grupo</th>
-              </tr>
-            </thead>
-            <tbody id="lista-atletas"></tbody>
-          </table>
-        </div>
-      </div>
+      <!-- ===================== CREAR CUENTA ===================== -->
+      <div id="panel-registro" role="tabpanel" aria-labelledby="tab-registro" hidden>
 
+        <!-- Paso 1: ¿atleta o entrenador? -->
+        <div id="paso-rol">
+          <h2>¿Quién eres?</h2>
+          <div class="opciones-rol">
+            <button type="button" class="opcion-rol" data-rol="atleta">
+              <strong>Soy atleta</strong>
+              <span>Con el código que te ha dado tu entrenador, o enviando una solicitud.</span>
+            </button>
+            <button type="button" class="opcion-rol" data-rol="entrenador">
+              <strong>Soy entrenador</strong>
+              <span>Con un código de entrenador del club, o enviando una solicitud.</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Paso 2: datos -->
+        <form id="form-registro" novalidate hidden>
+          <h2 id="titulo-registro" tabindex="-1">Cuenta de atleta</h2>
+          <button type="button" class="enlace-boton" id="boton-cambiar-rol">← Cambiar tipo de cuenta</button>
+
+          <div class="campo">
+            <label for="reg-nombre">Nombre y apellidos</label>
+            <input id="reg-nombre" name="nombre_apellidos" type="text" autocomplete="name"
+                   required aria-describedby="err-reg-nombre">
+            <p class="error-campo" id="err-reg-nombre" aria-live="polite"></p>
+          </div>
+
+          <div class="campo">
+            <label for="reg-dni">DNI o NIE</label>
+            <input id="reg-dni" name="dni" type="text" autocomplete="off" autocapitalize="characters"
+                   spellcheck="false" maxlength="12" required aria-describedby="ayuda-dni err-reg-dni">
+            <p class="ayuda" id="ayuda-dni">8 números y la letra, por ejemplo 12345678Z.</p>
+            <p class="error-campo" id="err-reg-dni" aria-live="polite"></p>
+          </div>
+
+          <div class="campo">
+            <label for="reg-nacimiento">Fecha de nacimiento</label>
+            <input id="reg-nacimiento" name="fecha_nacimiento" type="date" autocomplete="bday"
+                   required aria-describedby="err-reg-nacimiento">
+            <p class="error-campo" id="err-reg-nacimiento" aria-live="polite"></p>
+          </div>
+
+          <!-- Solo para menores de 14 años -->
+          <div class="campo" id="bloque-tutor" hidden>
+            <p class="aviso info" id="aviso-menor">Como tienes menos de 14 años, necesitamos el permiso de tu madre, padre o tutor.</p>
+            <label for="reg-tutor">Correo de tu madre, padre o tutor</label>
+            <input id="reg-tutor" name="email_tutor" type="email" inputmode="email" autocomplete="off"
+                   aria-describedby="aviso-menor err-reg-tutor">
+            <p class="error-campo" id="err-reg-tutor" aria-live="polite"></p>
+          </div>
+
+          <div class="campo">
+            <label for="reg-email">Tu correo electrónico</label>
+            <input id="reg-email" name="email" type="email" inputmode="email" autocomplete="email"
+                   required aria-describedby="err-reg-email">
+            <p class="error-campo" id="err-reg-email" aria-live="polite"></p>
+          </div>
+
+          <div class="campo">
+            <label for="reg-password">Contraseña</label>
+            <div class="con-boton">
+              <input id="reg-password" name="password" type="password" autocomplete="new-password"
+                     required aria-describedby="ayuda-password err-reg-password">
+              <button type="button" class="boton secundario pequeno" data-mostrar="reg-password"
+                      aria-controls="reg-password" aria-pressed="false">Mostrar</button>
+            </div>
+            <p class="ayuda" id="ayuda-password">Al menos 8 caracteres.</p>
+            <p class="error-campo" id="err-reg-password" aria-live="polite"></p>
+          </div>
+
+          <div class="campo" id="bloque-codigo">
+            <label for="reg-codigo">Código de invitación</label>
+            <input id="reg-codigo" name="codigo" type="text" autocomplete="off" autocapitalize="characters"
+                   spellcheck="false" maxlength="20" aria-describedby="ayuda-codigo err-reg-codigo">
+            <p class="ayuda" id="ayuda-codigo">Te lo da tu entrenador o el club.</p>
+            <p class="error-campo" id="err-reg-codigo" aria-live="polite"></p>
+            <p class="aviso ok" id="codigo-valido" role="status" hidden></p>
+          </div>
+
+          <div class="casilla">
+            <input id="reg-sin-codigo" type="checkbox">
+            <label for="reg-sin-codigo">No tengo código: quiero enviar una <strong>solicitud de alta</strong> al club</label>
+          </div>
+          <div class="campo" id="bloque-solicitud" hidden>
+            <p class="aviso info" id="aviso-solicitud"></p>
+            <label for="reg-mensaje">Mensaje para el club (opcional)</label>
+            <textarea id="reg-mensaje" name="mensaje" maxlength="500"
+                      placeholder="Por ejemplo: entreno con el grupo de medio fondo"></textarea>
+          </div>
+
+          <fieldset class="campo" style="border:0;padding:0;margin:0">
+            <legend class="etiqueta">Privacidad</legend>
+            <div class="casilla">
+              <input id="reg-terminos" name="acepta_terminos" type="checkbox" aria-describedby="err-reg-terminos">
+              <label for="reg-terminos">He leído y acepto los <a href="privacidad.html" target="_blank">términos y la política de privacidad</a> (obligatorio)</label>
+            </div>
+            <p class="error-campo" id="err-reg-terminos" aria-live="polite"></p>
+            <div class="casilla">
+              <input id="reg-imagen" name="acepta_imagen" type="checkbox">
+              <label for="reg-imagen">Acepto que el club use fotos o vídeos en los que aparezca (opcional)</label>
+            </div>
+          </fieldset>
+
+          <button type="submit" class="boton">Crear cuenta</button>
+          <p id="aviso-registro" class="aviso error" role="alert" hidden></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- =============================================================
+         MENSAJES: "revisa tu correo", "solicitud pendiente", etc.
+         ============================================================= -->
+    <section id="vista-mensaje" class="tarjeta" hidden>
+      <h1 id="mensaje-titulo" tabindex="-1"></h1>
+      <p id="mensaje-texto"></p>
+      <button type="button" class="boton secundario" id="mensaje-boton"></button>
     </section>
   </main>
 
-  <!-- supabase-js desde un CDN: no hace falta instalar nada -->
+  <!-- supabase-js desde un CDN, versión 2 fija -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-  <script>
-    // ============================================================
-    // 1. CONEXIÓN CON SUPABASE
-    // La URL y la publishable key son públicas (están en CLAUDE.md).
-    // Quien protege los datos son las políticas RLS de la base de datos.
-    // NUNCA pongáis aquí la secret key.
-    // ============================================================
-    const SUPABASE_URL = "https://upwhlbzemrbvpbhnoqbh.supabase.co";
-    const SUPABASE_KEY = "sb_publishable_zrERbPI2yQRkXU5ao1aVJw_IVUyJ-Gc";
-
-    // Atajo para buscar elementos de la página por su id
-    const $ = (id) => document.getElementById(id);
-
-    // Muestra un problema en pantalla, en vez de dejar la página en blanco
-    function avisarProblema(texto) {
-      $("aviso-general").textContent = texto;
-      $("aviso-general").hidden = false;
-    }
-
-    // Si la librería no se ha podido descargar, lo decimos y paramos aquí
-    if (!window.supabase) {
-      avisarProblema("No se ha podido cargar Supabase. Revisa la conexión a internet o desactiva el bloqueador de anuncios y recarga la página.");
-      throw new Error("supabase-js no se ha cargado");
-    }
-
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-
-    // ============================================================
-    // 2. SESIÓN: decidir qué pantalla se ve
-    // La pantalla de inicio de sesión se ve por defecto.
-    // mostrarPantalla() cambia a la de atletas cuando hay sesión.
-    // ============================================================
-    function mostrarPantalla(sesion) {
-      const conectado = Boolean(sesion);
-      $("pantalla-login").hidden = conectado;
-      $("pantalla-app").hidden = !conectado;
-      $("usuario").hidden = !conectado;
-
-      if (conectado) {
-        $("usuario-email").textContent = sesion.user.email;
-        cargarGrupos();
-        cargarAtletas();
-      }
-    }
-
-    // Al abrir la página: ¿quedó una sesión abierta de otra vez?
-    db.auth.getSession().then(({ data }) => mostrarPantalla(data.session));
-
-    // Cuando alguien sale (o la sesión caduca), volvemos a la pantalla de entrada
-    db.auth.onAuthStateChange((evento) => {
-      if (evento === "SIGNED_OUT") mostrarPantalla(null);
-    });
-
-    // Entrar con correo y contraseña
-    $("form-login").addEventListener("submit", async (e) => {
-      e.preventDefault();                       // que el formulario no recargue la página
-      const datos = new FormData(e.target);
-      const boton = e.target.querySelector("button");
-      boton.disabled = true;
-
-      boton.textContent = "Entrando…";
-
-      try {
-        const { data, error } = await db.auth.signInWithPassword({
-          email: datos.get("email"),
-          password: datos.get("password"),
-        });
-        $("aviso-login").hidden = !error;
-        if (error) {
-          $("aviso-login").textContent = error.status === 400
-            ? "Correo o contraseña incorrectos."
-            : "No se ha podido entrar: " + error.message;
-        } else {
-          mostrarPantalla(data.session);
-        }
-      } catch (fallo) {
-        // Sin internet o Supabase inaccesible
-        $("aviso-login").hidden = false;
-        $("aviso-login").textContent = "No se ha podido conectar con Supabase: " + fallo.message;
-      }
-
-      boton.disabled = false;
-      boton.textContent = "Entrar";
-    });
-
-    // Salir
-    $("boton-salir").addEventListener("click", () => db.auth.signOut());
-
-
-    // ============================================================
-    // 3. LEER: grupos (para el desplegable) y atletas (para la tabla)
-    // ============================================================
-    async function cargarGrupos() {
-      const { data, error } = await db
-        .from("grupos_entrenamiento")
-        .select("nombre_grupo")
-        .order("nombre_grupo");
-      if (error) return console.error(error);
-
-      const select = $("select-grupo");
-      select.length = 1;                        // deja solo la opción "Sin grupo"
-      for (const grupo of data) {
-        select.add(new Option(grupo.nombre_grupo, grupo.nombre_grupo));
-      }
-    }
-
-    async function cargarAtletas() {
-      const { data, error } = await db
-        .from("atletas")
-        .select("*")
-        .order("nombre_apellidos");
-
-      const cuerpo = $("lista-atletas");
-      cuerpo.replaceChildren();                 // vacía la tabla antes de rellenarla
-
-      if (error) {
-        return mostrarFilaUnica(cuerpo, "No se han podido cargar los atletas: " + error.message);
-      }
-      if (data.length === 0) {
-        return mostrarFilaUnica(cuerpo, "Todavía no hay atletas. Añade el primero con el formulario.");
-      }
-
-      for (const a of data) {
-        const fila = cuerpo.insertRow();
-        // textContent (y no innerHTML) para que un nombre con símbolos
-        // raros nunca se interprete como código de la página
-        fila.insertCell().textContent = a.dni_atleta;
-        fila.insertCell().textContent = a.nombre_apellidos;
-        // La fecha llega como "2008-03-14"; la mostramos como "14/03/2008"
-        fila.insertCell().textContent = a.fecha_nacimiento
-          ? a.fecha_nacimiento.split("-").reverse().join("/") : "—";
-        fila.insertCell().textContent = a.sexo ?? "—";
-        fila.insertCell().textContent = a.categoria_deportiva ?? "—";
-
-        const celdaGrupo = fila.insertCell();
-        if (a.nombre_grupo) {
-          const etiqueta = document.createElement("span");
-          etiqueta.className = "etiqueta";
-          etiqueta.textContent = a.nombre_grupo;
-          celdaGrupo.append(etiqueta);
-        } else {
-          celdaGrupo.textContent = "—";
-        }
-      }
-    }
-
-    function mostrarFilaUnica(cuerpo, texto) {
-      const celda = cuerpo.insertRow().insertCell();
-      celda.colSpan = 6;
-      celda.className = "vacio";
-      celda.textContent = texto;
-    }
-
-
-    // ============================================================
-    // 4. ESCRIBIR: guardar un atleta nuevo
-    // ============================================================
-    $("form-atleta").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const formulario = e.target;
-      const datos = new FormData(formulario);
-
-      // Los campos vacíos se guardan como null (sin valor), no como texto vacío
-      const atleta = {};
-      for (const [campo, valor] of datos) {
-        atleta[campo] = valor.trim() === "" ? null : valor.trim();
-      }
-      atleta.dni_atleta = atleta.dni_atleta.toUpperCase();
-
-      const boton = formulario.querySelector("button");
-      boton.disabled = true;
-      const { error } = await db.from("atletas").insert(atleta);
-      boton.disabled = false;
-
-      const aviso = $("aviso-atleta");
-      aviso.hidden = false;
-      if (error) {
-        aviso.className = "aviso error";
-        // 23505 = clave primaria repetida; 23514 = no cumple un CHECK
-        aviso.textContent =
-          error.code === "23505" ? "Ya existe un atleta con ese DNI." :
-          error.code === "23514" ? "Algún dato no es válido." :
-          "No se ha podido guardar: " + error.message;
-      } else {
-        aviso.className = "aviso ok";
-        aviso.textContent = "Atleta guardado.";
-        formulario.reset();
-        cargarAtletas();
-      }
-    });
-  </script>
+  <script src="config.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/acceso.js"></script>
 </body>
 </html>
