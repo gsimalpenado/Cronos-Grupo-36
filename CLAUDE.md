@@ -4,15 +4,19 @@ Proyecto del grupo 36 de *Métodos científicos de la Actividad Física y del De
 
 ## Qué es la app
 
-Una app para que el club de atletismo **Cronos** organice su día a día:
+Una app para que **entrenadores de atletismo** creen grupos de entrenamiento con
+sus atletas. **No es para un club**: cada entrenador se registra solo y gestiona
+sus grupos, sus atletas y sus propios catálogos. Los atletas consultan sus
+entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 
 - **Entrenamiento:** entrenadores, grupos de entrenamiento y atletas. Cada grupo
   planifica semanas, las semanas tienen sesiones, y las sesiones se componen de
   tareas (ejercicios con repeticiones, distancia, duración, intensidad…) y circuitos.
 - **Valoración:** tests de VAM (test de Brue) y de 1RM de cada atleta, con los
   valores calculados automáticamente.
-- **Competición:** competiciones, sus pruebas, las inscripciones de los atletas
-  (dorsal, bus, alojamiento, resultado y puesto) y las clasificaciones por equipos.
+- **Competición:** competiciones de cada entrenador, sus pruebas, las inscripciones
+  de los atletas (dorsal, bus, alojamiento, resultado y puesto) y las
+  clasificaciones por equipos.
 
 ## Grupo
 
@@ -63,6 +67,7 @@ aquí ni en ningún archivo del repositorio.
 
 Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`,
 `004_seguridad_por_rol`.
+Escritas y pendientes de aprobar: `005_entrenadores_sin_club`.
 
 El registro público («Allow new users to sign up») ya **se puede activar** cuando
 esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuenta
@@ -95,7 +100,10 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
 - **El rol nunca lo decide la página:** lo asigna el trigger
   `registrar_nuevo_usuario()` al crearse la cuenta, si trae un código de
   invitación válido. Sin código se crea una solicitud pendiente y la cuenta no
-  tiene rol (no ve nada). Un entrenador nunca se registra sin código.
+  tiene rol (no ve nada).
+- **Desde la 005:** un **entrenador se registra libremente** (rol directo). Un
+  **atleta** entra con el código de su entrenador o, sin código, envía una
+  solicitud **a su entrenador** (por su correo), que es quien la aprueba.
 - Menores de 14 años: perfil `pendiente_consentimiento` hasta que confirme el
   tutor; mientras tanto sus roles no cuentan.
 - Para las políticas, usar `tiene_rol('...')`, `mi_dni()` y
@@ -114,6 +122,18 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
   `gestiona_catalogos()`, `grupo_de_sesion(id)`, `grupo_de_tarea(id)`.
 - **Tabla nueva = políticas nuevas en la misma migración**, siguiendo este patrón.
 - Pruebas: `supabase/pruebas/004_pruebas.sql`.
+
+### Catálogos propios (migración 005)
+
+- `ejercicios`, `circuitos`, `competiciones` y `pruebas` tienen **dueño**
+  (`dni_entrenador`) e **id aleatorio** (`id_ejercicio`, `id_circuito`…). Los ve
+  el dueño y sus atletas; los gestiona el dueño. Las tablas que apuntan a ellos
+  usan esos ids.
+- `pruebas_competicion` y `clasificaciones_equipos` son del dueño de su competición.
+- Parámetros (km, duración, %VAM, %1RM, descansos): **compartidos**. Todos ven,
+  los entrenadores añaden y solo un admin cambia o borra.
+- Funciones: `puede_ver_de(dni)`, `es_mio(dni)`, `mi_entrenador()`, `dueno_…(id)`.
+- Pruebas del estado actual: `supabase/pruebas/005_pruebas.sql` (más 003 y 004, adaptadas).
 
 ## Reglas para Claude
 

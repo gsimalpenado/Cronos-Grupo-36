@@ -1,6 +1,9 @@
 -- =====================================================================
 -- Pruebas de 004_seguridad_por_rol.sql
 --
+-- Actualizadas con la 005: catálogos propios de cada entrenador y
+-- solicitud del atleta dirigida a su entrenador.
+--
 -- Cómo repetirlas en Supabase (no deja nada guardado):
 --   SQL Editor → pegar este archivo entero → Run.
 --   Cada prueba que pasa escribe "OK …" en los mensajes; si una falla,
@@ -33,7 +36,8 @@ returns void language sql as $$
   select id, alias || '@prueba4.cronos', jsonb_build_object(
     'origen','registro_cronos','rol',p_rol,'codigo',p_codigo,'dni',dni,
     'nombre_apellidos','Prueba ' || alias,'fecha_nacimiento',p_nacimiento,
-    'email_tutor','tutor@prueba4.cronos','acepta_terminos',true,'version_textos','v1')
+    'email_tutor','tutor@prueba4.cronos','email_entrenador','ent_a@prueba4.cronos',
+    'acepta_terminos',true,'version_textos','v1')
   from u where alias = p_alias;
 $$;
 
@@ -62,12 +66,14 @@ insert into semanas values ('2026-12-07', 'normal', 'PRUEBA Grupo A', 40), ('202
 insert into sesiones (id_sesion, nombre_sesion, fecha_inicio, tipo_planificacion, nombre_grupo) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'Rodaje A', '2026-12-07', 'normal', 'PRUEBA Grupo A'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'Series B', '2026-12-07', 'normal', 'PRUEBA Grupo B');
-insert into ejercicios values ('PRUEBA carrera', null);
-insert into tareas (id_tarea, nombre_tarea, nombre_ejercicio, id_sesion) values
-  ('aaaaaaaa-0000-0000-0000-0000000000a1', 'Calentamiento', 'PRUEBA carrera', 'aaaaaaaa-0000-0000-0000-000000000001'),
-  ('bbbbbbbb-0000-0000-0000-0000000000b1', 'Calentamiento', 'PRUEBA carrera', 'bbbbbbbb-0000-0000-0000-000000000001');
+insert into ejercicios (id_ejercicio, dni_entrenador, nombre_ejercicio) values
+  ('eeeeeeee-0000-0000-0000-00000000000a', '90000002W', 'PRUEBA carrera'),
+  ('eeeeeeee-0000-0000-0000-00000000000b', '90000003A', 'PRUEBA carrera');
+insert into tareas (id_tarea, nombre_tarea, id_ejercicio, id_sesion) values
+  ('aaaaaaaa-0000-0000-0000-0000000000a1', 'Calentamiento', 'eeeeeeee-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001'),
+  ('bbbbbbbb-0000-0000-0000-0000000000b1', 'Calentamiento', 'eeeeeeee-0000-0000-0000-00000000000b', 'bbbbbbbb-0000-0000-0000-000000000001');
 insert into tests_vam (dni_atleta, velocidad_ultimo_nivel) values ('90000004G', 17), ('90000005M', 16), ('90000006Y', 18);
-insert into competiciones (nombre_competicion, temporada) values ('PRUEBA Cross', '2026');
+insert into competiciones (dni_entrenador, nombre_competicion, temporada) values ('90000002W', 'PRUEBA Cross', '2026');
 
 -- Actuar como alguien: set role + quién es (igual que hace la página)
 create function pg_temp.como(p_alias text) returns void language sql as $$
@@ -84,7 +90,7 @@ do $$ begin
   assert (select count(*) from grupos_entrenamiento where nombre_grupo like 'PRUEBA%') = 1, 've grupos ajenos';
   assert (select count(*) from semanas where nombre_grupo like 'PRUEBA%') = 1, 've semanas de otro grupo';
   assert (select count(*) from sesiones where nombre_grupo like 'PRUEBA%') = 1, 've sesiones de otro grupo';
-  assert (select count(*) from tareas where nombre_ejercicio = 'PRUEBA carrera') = 1, 've tareas de otro grupo';
+  assert (select count(*) from tareas where nombre_tarea = 'Calentamiento') = 1, 've tareas de otro grupo';
   assert (select count(*) from tests_vam where dni_atleta like '9000000%') = 1, 've tests de compañeros';
   assert (select count(*) from entrenadores where dni_entrenador like '9000000%') = 2, 'no ve a los entrenadores';
   assert (select count(*) from competiciones where nombre_competicion like 'PRUEBA%') = 1, 'no ve competiciones';
@@ -105,7 +111,7 @@ end $$;
 reset role;
 do $$ begin
   assert (select nombre_grupo from atletas where dni_atleta = '90000004G') = 'PRUEBA Grupo A', 'el atleta se cambió de grupo';
-  assert (select video_demostracion from ejercicios where nombre_ejercicio = 'PRUEBA carrera') is null, 'el atleta modificó un ejercicio';
+  assert (select count(*) from ejercicios where nombre_ejercicio = 'PRUEBA carrera' and video_demostracion is not null) = 0, 'el atleta modificó un ejercicio';
   assert exists (select 1 from competiciones where nombre_competicion = 'PRUEBA Cross'), 'el atleta borró una competición';
   raise notice 'OK 1b: comprobado desde fuera: los intentos del atleta no cambiaron nada';
 end $$;
@@ -123,10 +129,10 @@ do $$ begin
   insert into semanas values ('2026-12-14', 'normal', 'PRUEBA Grupo A', 45);
   insert into sesiones (nombre_sesion, fecha_inicio, tipo_planificacion, nombre_grupo)
     values ('Series A', '2026-12-14', 'normal', 'PRUEBA Grupo A');
-  insert into tareas (nombre_tarea, nombre_ejercicio, id_sesion)
-    values ('Vuelta a la calma', 'PRUEBA carrera', 'aaaaaaaa-0000-0000-0000-000000000001');
+  insert into tareas (nombre_tarea, id_ejercicio, id_sesion)
+    values ('Vuelta a la calma', 'eeeeeeee-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001');
   insert into tests_vam (dni_atleta, velocidad_ultimo_nivel) values ('90000005M', 16.5);
-  insert into ejercicios values ('PRUEBA sentadilla', null);
+  insert into ejercicios (dni_entrenador, nombre_ejercicio) values ('90000002W', 'PRUEBA sentadilla');
   insert into grupos_entrenamiento (nombre_grupo, dni_entrenador) values ('PRUEBA Grupo A2', '90000002W');
 
   begin
@@ -134,8 +140,8 @@ do $$ begin
     raise exception 'creó una semana en el grupo B';
   exception when insufficient_privilege then null; end;
   begin
-    insert into tareas (nombre_tarea, nombre_ejercicio, id_sesion)
-      values ('Intrusa', 'PRUEBA carrera', 'bbbbbbbb-0000-0000-0000-000000000001');
+    insert into tareas (nombre_tarea, id_ejercicio, id_sesion)
+      values ('Intrusa', 'eeeeeeee-0000-0000-0000-00000000000a', 'bbbbbbbb-0000-0000-0000-000000000001');
     raise exception 'creó una tarea en una sesión del grupo B';
   exception when insufficient_privilege then null; end;
   begin
@@ -166,8 +172,8 @@ set local role authenticated;
 do $$ begin
   assert (select count(*) from atletas where dni_atleta like '9000000%') = 1, 'debería ver solo a b1';
   assert (select count(*) from semanas where nombre_grupo like 'PRUEBA%') = 1, 've semanas del grupo A';
-  assert (select count(*) from ejercicios where nombre_ejercicio like 'PRUEBA%') = 2, 'no ve el ejercicio nuevo (catálogo compartido)';
-  raise notice 'OK 3: el ENTRENADOR del grupo B solo ve su grupo y comparte los catálogos';
+  assert (select count(*) from ejercicios where nombre_ejercicio like 'PRUEBA%') = 1, 'debería ver solo SU ejercicio (catálogos propios)';
+  raise notice 'OK 3: el ENTRENADOR del grupo B solo ve su grupo y sus propios catálogos';
 end $$;
 reset role;
 
