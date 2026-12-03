@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16131f">
+  <title>CRONOS · Mi entrenamiento</title>
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <a class="marca" href="atleta.html" data-marca aria-label="Mi entrenamiento"></a>
+    <nav class="cabecera-acciones" aria-label="Cuenta">
+      <span id="usuario-nombre"></span>
+      <a id="cambiar-panel" class="boton claro pequeno" hidden></a>
+      <button type="button" id="boton-salir" class="boton claro pequeno">Salir</button>
+    </nav>
+  </header>
+
+  <main id="contenido" hidden>
+    <p id="aviso-general" class="aviso error" role="alert" hidden></p>
+    <p class="aviso info">Panel provisional: de momento solo muestra tus sesiones planificadas.</p>
+
+    <section class="tarjeta" aria-labelledby="titulo-hoy">
+      <h1 id="titulo-hoy">Mi entrenamiento de hoy</h1>
+      <p id="fecha-hoy" class="muted"></p>
+      <div id="sesiones-hoy"><p class="muted">Cargando…</p></div>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="titulo-proximas">
+      <h2 id="titulo-proximas">Próximos 7 días</h2>
+      <div id="sesiones-proximas"><p class="muted">Cargando…</p></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/panel.js"></script>
+  <script>
+    // Panel provisional del atleta: sesiones de su grupo para hoy y la próxima semana.
+    // Las políticas RLS hacen que "sesiones" solo devuelva las de SU grupo.
+    (async function () {
+      const { db, $, abrirPanel, hoyTexto, fechaLarga, el, avisoGeneral } = window.Cronos;
+      await abrirPanel("atleta");
+
+      const hoy = hoyTexto();
+      $("fecha-hoy").textContent = fechaLarga(hoy);
+
+      // sesiones + sus tareas en una sola consulta (tareas(...) = tabla relacionada)
+      const { data, error } = await db
+        .from("sesiones")
+        .select("id_sesion, nombre_sesion, fecha, hora, tipo_sesion, volumen_km, tareas(nombre_tarea, nombre_ejercicio, parte_sesion, repeticiones, km, duracion, porcentaje_vam, porcentaje_1rm)")
+        .gte("fecha", hoy).lte("fecha", hoyTexto(7))
+        .order("fecha").order("hora");
+      if (error) return avisoGeneral("No se han podido cargar tus sesiones: " + error.message);
+
+      pintar($("sesiones-hoy"), data.filter((s) => s.fecha === hoy), "Hoy no tienes ninguna sesión planificada.", false);
+      pintar($("sesiones-proximas"), data.filter((s) => s.fecha !== hoy), "No hay sesiones planificadas en los próximos días.", true);
+
+      function pintar(caja, sesiones, vacio, conFecha) {
+        caja.replaceChildren();
+        if (!sesiones.length) return caja.append(el("p", vacio, "muted"));
+        const lista = el("ul", null, "lista");
+        for (const s of sesiones) {
+          const li = el("li");
+          li.append(el("h3", s.nombre_sesion));
+          const datos = [conFecha ? fechaLarga(s.fecha) : null, s.hora ? s.hora.slice(0, 5) : null,
+                         s.tipo_sesion, s.volumen_km ? s.volumen_km + " km" : null].filter(Boolean);
+          if (datos.length) li.append(el("p", datos.join(" · "), "muted"));
+          if (s.tareas && s.tareas.length) {
+            const ul = el("ul", null, "tareas");
+            for (const t of s.tareas) {
+              const partes = [t.nombre_tarea, t.nombre_ejercicio !== t.nombre_tarea ? t.nombre_ejercicio : null,
+                              t.repeticiones ? t.repeticiones + " rep." : null, t.km ? t.km + " km" : null,
+                              t.duracion, t.porcentaje_vam ? t.porcentaje_vam + " % VAM" : null,
+                              t.porcentaje_1rm ? t.porcentaje_1rm + " % 1RM" : null].filter(Boolean);
+              ul.append(el("li", partes.join(" · ")));
+            }
+            li.append(ul);
+          }
+          lista.append(li);
+        }
+        caja.append(lista);
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -32,6 +32,25 @@ Una app para que el club de atletismo **Cronos** organice su día a día:
   `wrangler.jsonc`). El SQL, la documentación y este archivo no son públicos.
   Toda página, imagen, CSS o JS nuevo va dentro de `public/`.
 
+### Estructura de la web (`public/`)
+
+| Archivo | Qué es |
+|---|---|
+| `index.html` + `js/acceso.js` | Acceso: entrar (contraseña, enlace mágico, contraseña olvidada) y crear cuenta (con código o solicitud) |
+| `atleta.html` | Panel del atleta: «Mi entrenamiento de hoy» |
+| `entrenador.html` | Panel del entrenador o admin: «Mis grupos / semana» y códigos de invitación |
+| `nueva-contrasena.html`, `privacidad.html`, `404.html` | Páginas auxiliares |
+| `config.js` | Configuración del club (nombre, logo, Supabase, versión de textos legales) |
+| `css/marca.css` | Colores del club. `css/estilos.css`: estilos comunes, primero móvil |
+| `js/comun.js` | Conexión (`Cronos.db`), roles (`Cronos.cargarCuenta`) y panel de cada rol (`Cronos.panelDe`) |
+| `js/panel.js` | Común a los paneles: `Cronos.abrirPanel("atleta" \| "entrenador")` |
+
+- Todas las páginas cargan, en este orden: supabase-js (CDN) → `config.js` → `js/comun.js`.
+- Mostrar datos siempre con `textContent`, nunca con `innerHTML`.
+- Errores debajo de cada campo, en español, con `aria-invalid` y `aria-describedby`.
+- Explicación completa: `docs/acceso.md`. Pruebas automáticas con Supabase simulado:
+  `pruebas/web/probar_acceso.py`.
+
 ## Supabase
 
 - **Proyecto:** `cronos-grupo-36` (organización Grupo-36, plan gratuito, región `eu-west-3` París)

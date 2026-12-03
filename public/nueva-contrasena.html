@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16131f">
+  <title>CRONOS · Nueva contraseña</title>
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <a class="marca" href="index.html" data-marca aria-label="Inicio"></a>
+  </header>
+
+  <main>
+    <p id="aviso-general" class="aviso error" role="alert" hidden></p>
+
+    <!-- Llegas aquí desde el enlace del correo "¿Olvidaste tu contraseña?" -->
+    <section id="vista-form" class="tarjeta" hidden>
+      <h1>Elige una contraseña nueva</h1>
+      <form id="form-nueva" novalidate>
+        <div class="campo">
+          <label for="nueva-password">Contraseña nueva</label>
+          <div class="con-boton">
+            <input id="nueva-password" type="password" autocomplete="new-password" required
+                   aria-describedby="ayuda-nueva err-nueva-password">
+            <button type="button" class="boton secundario pequeno" id="mostrar-nueva"
+                    aria-controls="nueva-password repetir-password" aria-pressed="false">Mostrar</button>
+          </div>
+          <p class="ayuda" id="ayuda-nueva">Al menos 8 caracteres.</p>
+          <p class="error-campo" id="err-nueva-password" aria-live="polite"></p>
+        </div>
+        <div class="campo">
+          <label for="repetir-password">Repite la contraseña</label>
+          <input id="repetir-password" type="password" autocomplete="new-password" required
+                 aria-describedby="err-repetir-password">
+          <p class="error-campo" id="err-repetir-password" aria-live="polite"></p>
+        </div>
+        <button type="submit" class="boton">Guardar la contraseña</button>
+      </form>
+    </section>
+
+    <section id="vista-sin-enlace" class="tarjeta" hidden>
+      <h1>El enlace no es válido</h1>
+      <p>Puede que haya caducado o que ya lo hayas usado. Pide otro desde «¿Olvidaste tu contraseña?».</p>
+      <a class="boton" href="index.html">Ir a «Entrar»</a>
+    </section>
+
+    <section id="vista-hecho" class="tarjeta" hidden>
+      <h1 tabindex="-1" id="titulo-hecho">Contraseña cambiada</h1>
+      <p>Ya puedes usar tu nueva contraseña.</p>
+      <a class="boton" href="index.html">Continuar</a>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/comun.js"></script>
+  <script>
+    (async function () {
+      const { db, $, config: C } = window.Cronos;
+
+      // El enlace del correo trae una sesión temporal en la dirección;
+      // supabase-js la lee sola (detectSessionInUrl). Esperamos un momento.
+      let listo = false;
+      db.auth.onAuthStateChange((evento, sesion) => {
+        if (sesion && !listo) { listo = true; $("vista-form").hidden = false; $("vista-sin-enlace").hidden = true; }
+      });
+      const { data } = await db.auth.getSession();
+      if (data.session) { listo = true; $("vista-form").hidden = false; }
+      setTimeout(() => { if (!listo) $("vista-sin-enlace").hidden = false; }, 1500);
+
+      $("mostrar-nueva").addEventListener("click", (e) => {
+        const mostrar = $("nueva-password").type === "password";
+        for (const id of ["nueva-password", "repetir-password"]) $(id).type = mostrar ? "text" : "password";
+        e.target.textContent = mostrar ? "Ocultar" : "Mostrar";
+        e.target.setAttribute("aria-pressed", String(mostrar));
+      });
+
+      function error(id, texto) {
+        $("err-" + id).textContent = texto;
+        $(id).setAttribute("aria-invalid", texto ? "true" : "false");
+        return !texto;
+      }
+
+      $("form-nueva").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const p1 = $("nueva-password").value, p2 = $("repetir-password").value;
+        const ok1 = error("nueva-password", p1.length < C.longitudMinimaContrasena ? "Tiene que tener al menos " + C.longitudMinimaContrasena + " caracteres." : "");
+        const ok2 = error("repetir-password", ok1 && p1 !== p2 ? "Las dos contraseñas no coinciden." : "");
+        if (!ok1 || !ok2) return document.querySelector('[aria-invalid="true"]').focus();
+
+        const boton = e.target.querySelector("button[type=submit]");
+        boton.disabled = true;
+        const { error: fallo } = await db.auth.updateUser({ password: p1 });
+        boton.disabled = false;
+        if (fallo) return error("nueva-password", /same/i.test(fallo.message)
+          ? "Tiene que ser distinta de la anterior." : "No se ha podido guardar: " + fallo.message);
+        $("vista-form").hidden = true;
+        $("vista-hecho").hidden = false;
+        $("titulo-hecho").focus();
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16131f">
+  <title>CRONOS · Mis grupos</title>
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <a class="marca" href="entrenador.html" data-marca aria-label="Mis grupos"></a>
+    <nav class="cabecera-acciones" aria-label="Cuenta">
+      <span id="usuario-nombre"></span>
+      <span id="etiqueta-admin" class="etiqueta-rol" hidden>admin</span>
+      <a id="cambiar-panel" class="boton claro pequeno" hidden></a>
+      <button type="button" id="boton-salir" class="boton claro pequeno">Salir</button>
+    </nav>
+  </header>
+
+  <main id="contenido" class="ancho" hidden>
+    <p id="aviso-general" class="aviso error" role="alert" hidden></p>
+    <p class="aviso info">Panel provisional: tus grupos, sus sesiones de esta semana y los códigos para invitar atletas.</p>
+
+    <h1>Mis grupos · <span id="rango-semana"></span></h1>
+    <div id="grupos" class="rejilla-grupos"><p class="muted">Cargando…</p></div>
+
+    <section class="tarjeta" aria-labelledby="titulo-nuevo-grupo">
+      <h2 id="titulo-nuevo-grupo">Crear un grupo</h2>
+      <form id="form-grupo" novalidate>
+        <div class="campo">
+          <label for="grupo-nombre">Nombre del grupo</label>
+          <input id="grupo-nombre" type="text" required maxlength="80" aria-describedby="err-grupo-nombre"
+                 placeholder="Por ejemplo: Medio fondo sub18">
+          <p class="error-campo" id="err-grupo-nombre" aria-live="polite"></p>
+        </div>
+        <div class="campo">
+          <label for="grupo-especialidad">Especialidad (opcional)</label>
+          <input id="grupo-especialidad" type="text" maxlength="80" placeholder="Por ejemplo: 800 – 1500 m">
+        </div>
+        <button type="submit" class="boton">Crear grupo</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/panel.js"></script>
+  <script>
+    // Panel provisional del entrenador (y del admin).
+    // Gracias a las políticas RLS: un entrenador solo recibe SUS grupos;
+    // un admin recibe todos.
+    (async function () {
+      const { db, $, abrirPanel, hoyTexto, fechaLarga, el, avisoGeneral, urlBase } = window.Cronos;
+      const cuenta = await abrirPanel("entrenador");
+      const esAdmin = cuenta.roles.includes("admin");
+      const esEntrenador = cuenta.roles.includes("entrenador");
+      $("etiqueta-admin").hidden = !esAdmin;
+
+      // Semana actual: de lunes a domingo
+      const diaSemana = (new Date().getDay() + 6) % 7;   // 0 = lunes
+      const lunes = hoyTexto(-diaSemana), domingo = hoyTexto(6 - diaSemana);
+      $("rango-semana").textContent = "semana del " + fechaLarga(lunes).replace(/^\w+ /, "");
+
+      async function cargar() {
+        const [grupos, sesiones, atletas] = await Promise.all([
+          db.from("grupos_entrenamiento").select("nombre_grupo, especialidad").order("nombre_grupo"),
+          db.from("sesiones").select("nombre_sesion, fecha, hora, tipo_sesion, nombre_grupo")
+            .gte("fecha", lunes).lte("fecha", domingo).order("fecha").order("hora"),
+          db.from("atletas").select("nombre_grupo"),
+        ]);
+        const error = grupos.error || sesiones.error || atletas.error;
+        if (error) return avisoGeneral("No se han podido cargar tus grupos: " + error.message);
+
+        const caja = $("grupos");
+        caja.replaceChildren();
+        if (!grupos.data.length) {
+          caja.append(el("p", "Todavía no tienes grupos. Crea el primero con el formulario de abajo.", "muted"));
+          return;
+        }
+        for (const g of grupos.data) {
+          const tarjeta = el("section", null, "tarjeta");
+          tarjeta.append(el("h2", g.nombre_grupo));
+          const nAtletas = atletas.data.filter((a) => a.nombre_grupo === g.nombre_grupo).length;
+          tarjeta.append(el("p", [g.especialidad, nAtletas + (nAtletas === 1 ? " atleta" : " atletas")].filter(Boolean).join(" · "), "muted"));
+
+          const suyas = sesiones.data.filter((s) => s.nombre_grupo === g.nombre_grupo);
+          if (!suyas.length) {
+            tarjeta.append(el("p", "Sin sesiones planificadas esta semana.", "muted"));
+          } else {
+            const ul = el("ul", null, "tareas");
+            for (const s of suyas) {
+              ul.append(el("li", [fechaLarga(s.fecha), s.hora ? s.hora.slice(0, 5) : null, s.nombre_sesion, s.tipo_sesion].filter(Boolean).join(" · ")));
+            }
+            tarjeta.append(ul);
+          }
+
+          // Código de invitación para atletas de este grupo
+          const boton = el("button", "Crear código para invitar atletas", "boton secundario");
+          boton.type = "button";
+          const resultado = el("div");
+          resultado.setAttribute("aria-live", "polite");
+          boton.addEventListener("click", () => crearCodigo(g.nombre_grupo, boton, resultado));
+          tarjeta.append(boton, resultado);
+          caja.append(tarjeta);
+        }
+      }
+
+      // Crea un código de atleta (10 usos, 30 días) y enseña el enlace para compartir o poner en un QR
+      async function crearCodigo(grupo, boton, resultado) {
+        boton.disabled = true;
+        const { data, error } = await db.from("codigos_invitacion")
+          .insert({ rol: "atleta", nombre_grupo: grupo, usos_maximos: 10, creado_por: cuenta.sesion.user.id })
+          .select("codigo, caduca_en").single();
+        boton.disabled = false;
+        resultado.replaceChildren();
+        if (error) return resultado.append(el("p", "No se ha podido crear el código: " + error.message, "aviso error"));
+
+        const enlace = urlBase() + "index.html?codigo=" + data.codigo;
+        resultado.append(
+          el("p", "Código para «" + grupo + "»:", "muted"),
+          el("p", data.codigo, "codigo-generado"),
+          el("p", "Sirve para 10 atletas y caduca el " + new Date(data.caduca_en).toLocaleDateString("es-ES") + ". Enlace directo (se puede convertir en un código QR):", "muted"),
+        );
+        const campo = el("input");
+        campo.type = "text"; campo.readOnly = true; campo.value = enlace;
+        campo.setAttribute("aria-label", "Enlace de invitación");
+        const copiar = el("button", "Copiar enlace", "boton secundario pequeno");
+        copiar.type = "button";
+        copiar.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(enlace); copiar.textContent = "¡Copiado!"; }
+          catch { campo.select(); copiar.textContent = "Selecciónalo y cópialo"; }
+        });
+        const fila = el("div", null, "con-boton");
+        fila.append(campo, copiar);
+        resultado.append(fila);
+      }
+
+      // Crear grupo: un entrenador lo crea a su nombre; un admin, sin entrenador
+      $("form-grupo").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const nombre = $("grupo-nombre").value.trim();
+        const campo = $("grupo-nombre");
+        const error = (t) => { $("err-grupo-nombre").textContent = t; campo.setAttribute("aria-invalid", t ? "true" : "false"); if (t) campo.focus(); };
+        if (!nombre) return error("Escribe el nombre del grupo.");
+        const { error: fallo } = await db.from("grupos_entrenamiento").insert({
+          nombre_grupo: nombre,
+          especialidad: $("grupo-especialidad").value.trim() || null,
+          dni_entrenador: esEntrenador ? cuenta.perfil.dni : null,
+        });
+        if (fallo) return error(fallo.code === "23505" ? "Ya existe un grupo con ese nombre." : "No se ha podido crear: " + fallo.message);
+        error("");
+        e.target.reset();
+        cargar();
+      });
+
+      cargar();
+    })();
+  </script>
+</body>
+</html>

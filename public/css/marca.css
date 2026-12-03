@@ -1,0 +1,21 @@
+/* =====================================================================
+   COLORES DEL CLUB
+   Cambiando estas variables cambia el color de toda la app.
+   Los contrastes están pensados para leerse bien al sol: si cambiáis un
+   color, comprobad que el texto sigue siendo legible (por ejemplo en
+   https://webaim.org/resources/contrastchecker/ , mínimo 4.5:1).
+   ===================================================================== */
+:root {
+  --marca: #c2380f;           /* botones y enlaces (contraste 5.4:1 sobre blanco) */
+  --marca-oscuro: #96290a;    /* botón al pasar el ratón o pulsar */
+  --marca-suave: #ffe6da;     /* fondos de etiquetas */
+  --tinta: #16131f;           /* texto principal */
+  --gris: #4d495f;            /* texto secundario (8.6:1 sobre blanco) */
+  --fondo: #f6f4fb;           /* fondo de la página */
+  --tarjeta: #ffffff;         /* fondo de las tarjetas */
+  --linea: #d9d4e6;           /* bordes */
+  --error: #b3261e;           /* textos de error (6.5:1 sobre blanco) */
+  --error-fondo: #fde2e0;
+  --ok-fondo: #d3f2e2;
+  --foco: #1d4ed8;            /* contorno al navegar con el teclado */
+}
