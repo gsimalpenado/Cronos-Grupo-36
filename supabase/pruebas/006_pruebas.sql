@@ -85,12 +85,18 @@ do $$ begin
   raise notice 'OK 5: al quitarle de la competición, se quitan sus inscripciones en esas pruebas';
 end $$;
 
--- 6. Borrar un entrenador borra sus grupos (sus atletas se quedan, sin grupo)
+-- 6. Borrar un entrenador borra sus grupos
+-- (desde la 007 un grupo con atletas no se puede borrar: primero se
+--  borra o se cambia de grupo al atleta)
 do $$ begin
+  begin
+    delete from entrenadores where dni_entrenador = '96000002L';
+    raise exception 'se borró un entrenador con atletas en sus grupos';
+  exception when foreign_key_violation then null; end;
+  delete from atletas where dni_atleta = '96000004K';
   delete from entrenadores where dni_entrenador = '96000002L';
   assert not exists (select 1 from grupos_entrenamiento where nombre_grupo = 'PRUEBA6 B'), 'el grupo sigue';
-  assert (select nombre_grupo from atletas where dni_atleta = '96000004K') is null, 'el atleta no quedó sin grupo';
-  raise notice 'OK 6: al borrar un entrenador se borran sus grupos; sus atletas quedan sin grupo';
+  raise notice 'OK 6: al borrar un entrenador se borran sus grupos (si ya no tienen atletas)';
 end $$;
 
 rollback;

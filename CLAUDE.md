@@ -67,7 +67,8 @@ aquí ni en ningún archivo del repositorio.
 
 Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`,
 `004_seguridad_por_rol`, `005_entrenadores_sin_club`.
-Escritas y pendientes de aplicar: `006_obligatoriedad` (aprobada por el grupo).
+Escritas y pendientes de aplicar: `006_obligatoriedad` (aprobada por el grupo) y
+`007_reglas_del_modelo_ec` (pendiente de aprobación).
 
 El registro público («Allow new users to sign up») ya **se puede activar** cuando
 esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuenta
@@ -145,6 +146,19 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
   competición se borran esas inscripciones).
 - Una solicitud de atleta siempre tiene `dni_entrenador`.
 - Pruebas: `supabase/pruebas/006_pruebas.sql`.
+
+### Reglas del modelo E-C (migración 007)
+
+- El SQL sigue las **reglas de clase** (`Obtención de relaciones a partir del
+  modelo EC`): en 1:N, si el lado N es **obligatorio** (punto dentro) su tabla
+  lleva la clave del otro (regla 4); si es **opcional** (punto fuera), el rombo
+  es una tabla aparte (regla 5). Evitar columnas que puedan quedar vacías.
+- Parámetros de una tarea: tablas `tareas_descansos`, `tareas_km`,
+  `tareas_duracion`, `tareas_vam`, `tareas_1rm` (clave `id_tarea`).
+- Todo atleta tiene grupo; un grupo con atletas no se puede borrar.
+- Toda sesión y todo circuito tienen al menos una tarea (triggers diferidos:
+  se guardan junto con sus tareas en una sola operación).
+- Pruebas: `supabase/pruebas/007_pruebas.sql`.
 
 ## Reglas para Claude
 

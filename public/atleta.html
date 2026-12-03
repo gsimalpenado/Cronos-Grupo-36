@@ -48,16 +48,24 @@
       const hoy = hoyTexto();
       $("fecha-hoy").textContent = fechaLarga(hoy);
 
-      // sesiones + sus tareas en una sola consulta (tareas(...) = tabla relacionada)
+      // sesiones + sus tareas en una sola consulta (tareas(...) = tabla relacionada).
+      // Cada parámetro está en su tabla (migración 007): llega como objeto o null
       const { data, error } = await db
         .from("sesiones")
-        .select("id_sesion, nombre_sesion, fecha, hora, tipo_sesion, volumen_km, tareas(nombre_tarea, parte_sesion, repeticiones, km, duracion, porcentaje_vam, porcentaje_1rm, ejercicios(nombre_ejercicio))")
+        .select("id_sesion, nombre_sesion, fecha, hora, tipo_sesion, volumen_km, tareas(nombre_tarea, parte_sesion, repeticiones, ejercicios(nombre_ejercicio), " +
+                 "tareas_km(km), tareas_duracion(duracion), tareas_vam(porcentaje_vam), tareas_1rm(porcentaje_1rm), tareas_descansos(duracion_descanso))")
         .gte("fecha", hoy).lte("fecha", hoyTexto(7))
         .order("fecha").order("hora");
       if (error) return avisoGeneral("No se han podido cargar tus sesiones: " + error.message);
 
       pintar($("sesiones-hoy"), data.filter((s) => s.fecha === hoy), "Hoy no tienes ninguna sesión planificada.", false);
       pintar($("sesiones-proximas"), data.filter((s) => s.fecha !== hoy), "No hay sesiones planificadas en los próximos días.", true);
+
+      // Lee un campo de una tabla relacionada (puede venir como objeto, lista o null)
+      function valor(rel, campo) {
+        const fila = Array.isArray(rel) ? rel[0] : rel;
+        return fila ? fila[campo] : null;
+      }
 
       function pintar(caja, sesiones, vacio, conFecha) {
         caja.replaceChildren();
@@ -72,11 +80,13 @@
           if (s.tareas && s.tareas.length) {
             const ul = el("ul", null, "tareas");
             for (const t of s.tareas) {
-              const ejercicio = t.ejercicios ? t.ejercicios.nombre_ejercicio : null;
+              const ejercicio = valor(t.ejercicios, "nombre_ejercicio");
+              const km = valor(t.tareas_km, "km"), vam = valor(t.tareas_vam, "porcentaje_vam");
+              const rm = valor(t.tareas_1rm, "porcentaje_1rm"), descanso = valor(t.tareas_descansos, "duracion_descanso");
               const partes = [t.nombre_tarea, ejercicio !== t.nombre_tarea ? ejercicio : null,
-                              t.repeticiones ? t.repeticiones + " rep." : null, t.km ? t.km + " km" : null,
-                              t.duracion, t.porcentaje_vam ? t.porcentaje_vam + " % VAM" : null,
-                              t.porcentaje_1rm ? t.porcentaje_1rm + " % 1RM" : null].filter(Boolean);
+                              t.repeticiones ? t.repeticiones + " rep." : null, km ? km + " km" : null,
+                              valor(t.tareas_duracion, "duracion"), vam ? vam + " % VAM" : null,
+                              rm ? rm + " % 1RM" : null, descanso ? "descanso " + descanso : null].filter(Boolean);
               ul.append(el("li", partes.join(" · ")));
             }
             li.append(ul);
