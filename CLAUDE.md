@@ -27,6 +27,7 @@ Una app para que el club de atletismo **Cronos** organice su día a día:
 - Base de datos en **Supabase** (PostgreSQL), usando **supabase-js cargado desde CDN**.
 - Publicada en **Cloudflare** (Workers con archivos estáticos, proyecto
   `cronos-grupo-36`). Cada cambio que entra en `main` se publica solo.
+- **Dirección de la web:** https://cronos-grupo-36.gsimalpenado.workers.dev
 - **La web vive en `public/`**: solo esa carpeta se publica (lo indica
   `wrangler.jsonc`). El SQL, la documentación y este archivo no son públicos.
   Toda página, imagen, CSS o JS nuevo va dentro de `public/`.
