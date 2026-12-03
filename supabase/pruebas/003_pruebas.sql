@@ -1,6 +1,9 @@
 -- =====================================================================
 -- Pruebas de 003_cuentas_y_roles.sql
 --
+-- Actualizadas con la 005: el entrenador ya se registra sin código y la
+-- solicitud sin código es de un atleta, dirigida a su entrenador.
+--
 -- Cómo repetirlas en Supabase (no deja nada guardado):
 --   SQL Editor → pegar este archivo entero → Run.
 --   Todo va dentro de begin … rollback: al final se deshace todo.
@@ -68,10 +71,10 @@ do $$ begin
   raise notice 'OK 2: atleta con código → rol atleta, ficha en su grupo, 1 uso gastado, consentimientos guardados';
 end $$;
 
--- 3. Entrenador SIN código → cuenta creada pero sin rol, con solicitud pendiente
+-- 3. Atleta SIN código → cuenta creada pero sin rol, con solicitud a su entrenadora
 insert into auth.users (id, email, raw_user_meta_data)
 select id, 'sincodigo@prueba.cronos', jsonb_build_object(
-  'origen', 'registro_cronos', 'rol', 'entrenador',
+  'origen', 'registro_cronos', 'rol', 'atleta', 'email_entrenador', 'entrenador@prueba.cronos',
   'dni', '33333333P', 'nombre_apellidos', 'Sin Codigo',
   'fecha_nacimiento', '1990-01-01', 'acepta_terminos', true, 'version_textos', 'v1')
 from usuarios_prueba where alias = 'sin_codigo';
@@ -81,7 +84,7 @@ do $$ begin
                      where u.alias = 'sin_codigo'), 'se le dio un rol sin código';
   assert exists (select 1 from solicitudes_alta s join usuarios_prueba u on u.id = s.id_usuario
                  where u.alias = 'sin_codigo' and s.estado = 'pendiente'), 'no hay solicitud';
-  raise notice 'OK 3: entrenador sin código → BLOQUEADO (sin rol), solicitud pendiente';
+  raise notice 'OK 3: atleta sin código → sin rol, solicitud pendiente a su entrenadora';
 end $$;
 
 -- 4. Menor de 14 años con código → pendiente de consentimiento del tutor
@@ -111,7 +114,7 @@ declare
     array['código agotado',    '{"origen":"registro_cronos","rol":"atleta","codigo":"PRUEBAATL1","dni":"55555555K","nombre_apellidos":"Tercero","fecha_nacimiento":"2000-01-01","acepta_terminos":true}', 'CRONOS_CODIGO_NO_VALIDO'],
     array['código de atleta para entrenador', '{"origen":"registro_cronos","rol":"entrenador","codigo":"PRUEBAATL2","dni":"55555555K","nombre_apellidos":"Listo","fecha_nacimiento":"2000-01-01","acepta_terminos":true}', 'CRONOS_CODIGO_DE_OTRO_ROL'],
     array['DNI mal escrito',   '{"origen":"registro_cronos","rol":"atleta","dni":"1234","nombre_apellidos":"Dni Malo","fecha_nacimiento":"2000-01-01","acepta_terminos":true}', 'CRONOS_DNI_NO_VALIDO'],
-    array['DNI repetido',      '{"origen":"registro_cronos","rol":"atleta","dni":"22222222J","nombre_apellidos":"Copia","fecha_nacimiento":"2000-01-01","acepta_terminos":true}', 'perfiles_dni_key']
+    array['DNI repetido',      '{"origen":"registro_cronos","rol":"entrenador","dni":"22222222J","nombre_apellidos":"Copia","fecha_nacimiento":"2000-01-01","acepta_terminos":true}', 'perfiles_dni_key']
   ];
   i int;
 begin
@@ -178,7 +181,7 @@ set local role authenticated;
 do $$
 declare v_codigo text; v_sol bigint;
 begin
-  assert (select count(*) from perfiles) = 3, 'la entrenadora debería ver 3 perfiles (ella, su atleta y la menor)';
+  assert (select count(*) from perfiles) = 4, 'la entrenadora debería ver 4 perfiles (ella, su atleta, la menor y quien le pide entrar)';
   insert into codigos_invitacion (rol, nombre_grupo, creado_por)
     values ('atleta', 'PRUEBA Medio fondo', (select auth.uid())) returning codigo into v_codigo;
   assert length(v_codigo) = 10, 'código mal generado';
@@ -190,23 +193,23 @@ begin
     update codigos_invitacion set usos = 0;
     raise exception 'la entrenadora reinició los usos';
   exception when insufficient_privilege then null; end;
-  select id_solicitud into v_sol from solicitudes_alta;  -- no ve la del entrenador sin código
-  assert v_sol is null, 'la entrenadora ve solicitudes de entrenador';
-  raise notice 'OK 8: la ENTRENADORA ve a sus atletas, crea códigos de atleta para su grupo y nada más';
+  select id_solicitud into v_sol from solicitudes_alta;  -- la del atleta sin código va dirigida a ella
+  assert v_sol is not null, 'la entrenadora no ve la solicitud dirigida a ella';
+  raise notice 'OK 8: la ENTRENADORA ve a sus atletas y sus solicitudes, crea códigos de atleta para su grupo y nada más';
 end $$;
 reset role;
 
--- 9. Un ADMIN aprueba al entrenador sin código
+-- 9. Un ADMIN aprueba al atleta sin código (también podría su entrenadora)
 insert into roles_usuario (id_usuario, rol)
   select id, 'admin' from usuarios_prueba where alias = 'entrenador';
 select set_config('request.jwt.claims',
   json_build_object('sub', (select id from usuarios_prueba where alias = 'entrenador'), 'role', 'authenticated')::text, true);
 set local role authenticated;
 do $$ begin
-  perform aprobar_solicitud((select id_solicitud from solicitudes_alta where rol_solicitado = 'entrenador'));
+  perform aprobar_solicitud((select id_solicitud from solicitudes_alta where estado = 'pendiente'), 'PRUEBA Medio fondo');
   assert exists (select 1 from roles_usuario r join perfiles p on p.id = r.id_usuario
-                 where p.dni = '33333333P' and r.rol = 'entrenador'), 'no se aprobó';
-  raise notice 'OK 9: un ADMIN aprueba la solicitud → el entrenador ya tiene rol';
+                 where p.dni = '33333333P' and r.rol = 'atleta'), 'no se aprobó';
+  raise notice 'OK 9: un ADMIN aprueba la solicitud → el atleta ya tiene rol y grupo';
 end $$;
 
 -- 10. El admin crea un código de entrenador y la ATLETA lo canjea: misma cuenta, dos roles

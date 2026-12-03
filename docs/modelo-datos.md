@@ -282,3 +282,88 @@ sustituirá esa página.
 uno, atletas de los dos grupos, una cuenta sin rol, una menor y un visitante sin
 sesión. Comprueba qué ve cada uno, qué puede crear y que los intentos prohibidos
 no cambian nada.
+
+---
+
+# Migración 005: entrenadores sin club
+
+La app no es para un club: es para que **cada entrenador** cree sus grupos de
+entrenamiento con sus atletas. `supabase/migraciones/005_entrenadores_sin_club.sql`
+adapta la base de datos a esa idea.
+
+## 1. Registro libre de entrenadores
+
+«Soy entrenador» crea la cuenta y da el rol de entrenador directamente: ya no
+hace falta código ni aprobación. Cada entrenador solo ve **sus** grupos y atletas
+(políticas de la 004), así que no ve nada de los demás.
+
+## 2. La solicitud del atleta va a su entrenador
+
+Un atleta puede registrarse:
+
+- **con el código** que le da su entrenador: entra directamente en su grupo;
+- **sin código**, escribiendo el **correo de su entrenador**. Se crea una
+  solicitud dirigida a ese entrenador (`solicitudes_alta.dni_entrenador`), y es
+  **él** quien la aprueba metiéndolo en uno de sus grupos. No hace falta admin.
+
+Si el correo no es de ningún entrenador de Cronos, la cuenta no se crea. La
+pantalla de registro lo comprueba antes con `existe_entrenador(correo)`, que solo
+responde sí o no.
+
+El entrenador ve el perfil (nombre, fecha de nacimiento) de quien le pide entrar,
+para saber a quién aprueba.
+
+## 3. Cada entrenador tiene sus catálogos
+
+| Tabla | Antes | Ahora |
+|---|---|---|
+| `ejercicios` | PK `nombre_ejercicio` (compartido) | PK `id_ejercicio` (uuid) + dueño `dni_entrenador`; nombre único **dentro** de cada entrenador |
+| `circuitos` | PK `nombre_circuito` | PK `id_circuito` + dueño |
+| `competiciones` | PK `nombre_competicion` | PK `id_competicion` + dueño; único por dueño, nombre y temporada |
+| `pruebas` | PK `nombre_prueba` | PK `id_prueba` + dueño |
+| `pruebas_competicion` | PK `nombre_prueba_competicion` | PK `id_prueba_competicion`; su dueño es el de la competición |
+| `clasificaciones_equipos` | PK `nombre_clasificacion` | PK `id_clasificacion`; su dueño es el de la competición |
+| `tareas`, `tests_1rm` | `nombre_ejercicio` | `id_ejercicio` |
+| `sesiones_circuitos`, `circuitos_tareas` | `nombre_circuito` | `id_circuito` |
+| `atletas_competiciones` | `nombre_competicion` | `id_competicion` |
+| `inscripciones_pruebas`, `puntuaciones_equipo` | `nombre_prueba_competicion`, `nombre_clasificacion` | `id_prueba_competicion`, `id_clasificacion` |
+
+**Por qué un id aleatorio:** con el nombre como clave, dos entrenadores no
+podrían tener cada uno un ejercicio «Carrera». Es lo mismo que ya hicimos con
+sesiones y tareas.
+
+**Cambio en el modelo E-R:** aparece **Entrenador 1 ── N** Ejercicio, Circuito,
+Competición y Prueba. Hay que añadirlo al diagrama de Canva.
+
+**Quién ve y quién toca:**
+
+- **El dueño** ve y gestiona sus catálogos.
+- **Sus atletas** los ven, sin modificarlos.
+- **Los demás entrenadores** no los ven.
+- **Un admin**, todo.
+- Al usar algo de un catálogo (un ejercicio en una tarea, una competición en una
+  inscripción…), el `with check` exige que sea **tuyo**: no puedes usar el
+  ejercicio de otro entrenador.
+
+Funciones nuevas: `mi_entrenador()`, `puede_ver_de(dni)`, `es_mio(dni)`,
+`dueno_ejercicio(id)`, `dueno_circuito(id)`, `dueno_competicion(id)`,
+`dueno_prueba(id)`, `dueno_prueba_competicion(id)`, `dueno_clasificacion(id)`.
+
+Las tablas se **rehacen** (borrar y crear), porque estaban vacías. La migración
+comprueba al empezar que lo siguen estando; si no, se para sin cambiar nada.
+
+## 4. Parámetros compartidos
+
+`parametros_espaciales`, `parametros_temporales`, `parametros_intensidad_vam`,
+`parametros_intensidad_1rm` y `descansos_entre_repes` guardan solo números
+(«0,4 km», «70 %»). Siguen siendo de todos:
+
+- cualquiera con rol los ve;
+- un entrenador puede **añadir** valores nuevos;
+- solo un **admin** puede cambiarlos o borrarlos, para que nadie estropee los de
+  otro.
+
+## Pruebas
+
+`supabase/pruebas/005_pruebas.sql` comprueba todo lo anterior. Las de 003 y 004
+se han adaptado al comportamiento nuevo y siguen pasando.
