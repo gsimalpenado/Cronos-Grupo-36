@@ -37,11 +37,14 @@ La publishable key es pública: puede ir en el código de la página, porque lo 
 protege los datos son las políticas RLS. La **secret key no se escribe nunca**
 aquí ni en ningún archivo del repositorio.
 
-Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`.
+Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`,
+`004_seguridad_por_rol`.
 
-**Importante:** el registro público («Allow new users to sign up») debe seguir
-**desactivado** hasta aplicar también `004_seguridad_por_rol`. Con las políticas de
-`002`, cualquier cuenta con sesión puede leer y modificar todas las tablas antiguas.
+El registro público («Allow new users to sign up») ya **se puede activar** cuando
+esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuenta
+sin rol no ve nada.
+
+**Primera administradora:** Anele (cuenta `anelefranqueiralamas@gmail.com`).
 
 ## Modelo de datos
 
@@ -74,6 +77,19 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
 - Para las políticas, usar `tiene_rol('...')`, `mi_dni()` y
   `es_entrenador_del_grupo(grupo)`.
 - Pruebas: `supabase/pruebas/003_pruebas.sql`.
+
+### Seguridad por rol (migración 004)
+
+- **Admin:** todo. **Entrenador:** sus grupos y los catálogos compartidos.
+  **Atleta:** solo lectura de lo suyo, de la planificación de su grupo y de los
+  catálogos. **Sin rol o sin sesión:** nada.
+- Cada tabla tiene una política «ver …» (`for select`) y otra «gestionar …»
+  (`for all`).
+- Funciones para políticas nuevas: `tiene_algun_rol()`, `puede_ver_grupo(g)`,
+  `gestiona_grupo(g)`, `puede_ver_atleta(dni)`, `gestiona_atleta(dni)`,
+  `gestiona_catalogos()`, `grupo_de_sesion(id)`, `grupo_de_tarea(id)`.
+- **Tabla nueva = políticas nuevas en la misma migración**, siguiendo este patrón.
+- Pruebas: `supabase/pruebas/004_pruebas.sql`.
 
 ## Reglas para Claude
 

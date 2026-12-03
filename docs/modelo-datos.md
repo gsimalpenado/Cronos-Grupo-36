@@ -208,3 +208,77 @@ select id, 'admin' from perfiles where dni = 'DNI_DE_LA_PERSONA';
 entrenador sin código (bloqueado), menor de 14, códigos inventados, caducados,
 agotados o de otro rol, DNI repetido, y qué puede ver y hacer cada rol. Va entre
 `begin` y `rollback`, así que en Supabase no deja nada guardado.
+
+---
+
+# Migración 004: seguridad por rol
+
+`supabase/migraciones/004_seguridad_por_rol.sql` sustituye las 26 políticas de
+`002` («cualquiera con sesión puede hacerlo todo») por políticas según el rol.
+**No cambia ninguna tabla ni columna**: solo quién puede ver y tocar cada fila.
+
+## Por qué hace falta
+
+Con `002`, en cuanto se abra el registro, cualquier persona que se cree una
+cuenta podría leer los DNI de todos los atletas y borrar la planificación. La
+004 es la condición para activar el registro público.
+
+## Qué puede hacer cada rol
+
+| | Ver | Crear, modificar y borrar |
+|---|---|---|
+| **Admin** | Todo | Todo |
+| **Entrenador** | Sus grupos: atletas, semanas, sesiones, tareas, tests, inscripciones y resultados. Todos los catálogos | Lo de sus grupos. Puede crear grupos nuevos, siempre a su nombre. Los catálogos |
+| **Atleta** | **Su** ficha, **sus** tests, inscripciones y resultados. La planificación de **su** grupo. Los catálogos | Nada |
+| **Sin rol** (solicitud pendiente, menor sin consentimiento) | Nada | Nada |
+| **Sin sesión** | Nada | Nada |
+
+*Catálogos* = tablas compartidas por todo el club: `ejercicios`, `circuitos`, los
+5 de parámetros, `competiciones`, `pruebas`, `pruebas_competicion` y
+`clasificaciones_equipos`.
+
+Un atleta **no** ve las fichas de sus compañeros (DNI, fecha de nacimiento): sí
+ve la planificación del grupo, que es común.
+
+## Cómo se decide de qué grupo es cada fila
+
+| Tabla | Grupo |
+|---|---|
+| `semanas`, `sesiones`, `atletas_semanas`, `atletas` | La columna `nombre_grupo` de la fila |
+| `tareas`, `sesiones_circuitos` | El de su sesión: `grupo_de_sesion(id_sesion)` |
+| `circuitos_tareas` | El de su tarea: `grupo_de_tarea(id_tarea)` |
+| `tests_vam`, `tests_1rm`, inscripciones y resultados | El del atleta (`dni_atleta`) |
+| `metricas_vam` | El del atleta de su test: `atleta_de_test_vam(id_test_vam)` |
+
+## Funciones de ayuda nuevas
+
+| Función | Devuelve verdadero si… |
+|---|---|
+| `tiene_algun_rol()` | la cuenta tiene al menos un rol y está activa |
+| `mi_grupo_atleta()` | (devuelve el grupo del atleta conectado) |
+| `puede_ver_grupo(g)` | eres admin, entrenador de `g` o atleta de `g` |
+| `gestiona_grupo(g)` | eres admin o entrenador de `g` |
+| `puede_ver_atleta(dni)` | eres admin, ese atleta o su entrenador |
+| `gestiona_atleta(dni)` | eres admin o su entrenador |
+| `gestiona_catalogos()` | eres admin o entrenador |
+
+## Patrón de las políticas
+
+Cada tabla tiene dos:
+- **«ver …»** (`for select`): quién puede leer.
+- **«gestionar …»** (`for all`): quién puede crear, modificar y borrar. Su
+  `with check` impide «mover» una fila a un grupo que no es tuyo; por ejemplo,
+  pasar un atleta tuyo al grupo de otro entrenador.
+
+## Efecto en la página actual
+
+En `index.html`, un entrenador ya no puede guardar un atleta **sin grupo**,
+porque no sería de ningún grupo suyo. Un admin sí. La pantalla de acceso nueva
+sustituirá esa página.
+
+## Pruebas
+
+`supabase/pruebas/004_pruebas.sql`: admin, dos entrenadores con un grupo cada
+uno, atletas de los dos grupos, una cuenta sin rol, una menor y un visitante sin
+sesión. Comprueba qué ve cada uno, qué puede crear y que los intentos prohibidos
+no cambian nada.
