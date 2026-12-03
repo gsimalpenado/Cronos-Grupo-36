@@ -22,7 +22,7 @@
          TARJETA DE ACCESO: dos pestañas, "Entrar" y "Crear cuenta"
          ============================================================= -->
     <section id="vista-acceso" class="tarjeta" hidden>
-      <h1 class="solo-lector">Acceso a <span data-nombre-club></span></h1>
+      <h1 class="solo-lector">Acceso a <span data-nombre-app></span></h1>
 
       <div class="pestanas" role="tablist" aria-label="Entrar o crear una cuenta">
         <button class="pestana" role="tab" id="tab-entrar" aria-controls="panel-entrar" aria-selected="true">Entrar</button>
@@ -69,11 +69,11 @@
           <div class="opciones-rol">
             <button type="button" class="opcion-rol" data-rol="atleta">
               <strong>Soy atleta</strong>
-              <span>Con el código que te ha dado tu entrenador, o enviando una solicitud.</span>
+              <span>Con el código que te ha dado tu entrenador, o pidiéndole entrar con su correo.</span>
             </button>
             <button type="button" class="opcion-rol" data-rol="entrenador">
               <strong>Soy entrenador</strong>
-              <span>Con un código de entrenador del club, o enviando una solicitud.</span>
+              <span>Crea tu cuenta al momento y organiza tus grupos de entrenamiento.</span>
             </button>
           </div>
         </div>
@@ -82,6 +82,7 @@
         <form id="form-registro" novalidate hidden>
           <h2 id="titulo-registro" tabindex="-1">Cuenta de atleta</h2>
           <button type="button" class="enlace-boton" id="boton-cambiar-rol">← Cambiar tipo de cuenta</button>
+          <p class="aviso info" id="aviso-entrenador" hidden>Tu cuenta de entrenador quedará lista en cuanto confirmes tu correo. Después podrás crear tus grupos e invitar a tus atletas.</p>
 
           <div class="campo">
             <label for="reg-nombre">Nombre y apellidos</label>
@@ -137,20 +138,25 @@
             <label for="reg-codigo">Código de invitación</label>
             <input id="reg-codigo" name="codigo" type="text" autocomplete="off" autocapitalize="characters"
                    spellcheck="false" maxlength="20" aria-describedby="ayuda-codigo err-reg-codigo">
-            <p class="ayuda" id="ayuda-codigo">Te lo da tu entrenador o el club.</p>
+            <p class="ayuda" id="ayuda-codigo">Te lo da tu entrenador.</p>
             <p class="error-campo" id="err-reg-codigo" aria-live="polite"></p>
             <p class="aviso ok" id="codigo-valido" role="status" hidden></p>
           </div>
 
-          <div class="casilla">
+          <div class="casilla" id="casilla-sin-codigo">
             <input id="reg-sin-codigo" type="checkbox">
-            <label for="reg-sin-codigo">No tengo código: quiero enviar una <strong>solicitud de alta</strong> al club</label>
+            <label for="reg-sin-codigo">No tengo código: quiero <strong>pedirle a mi entrenador</strong> que me acepte</label>
           </div>
           <div class="campo" id="bloque-solicitud" hidden>
-            <p class="aviso info" id="aviso-solicitud"></p>
-            <label for="reg-mensaje">Mensaje para el club (opcional)</label>
+            <p class="aviso info" id="aviso-solicitud">Tu entrenador recibirá tu solicitud y, cuando la apruebe, te meterá en uno de sus grupos.</p>
+            <label for="reg-email-entrenador">Correo de tu entrenador</label>
+            <input id="reg-email-entrenador" name="email_entrenador" type="email" inputmode="email" autocomplete="off"
+                   aria-describedby="ayuda-email-entrenador err-reg-email-entrenador">
+            <p class="ayuda" id="ayuda-email-entrenador">El correo con el que tu entrenador entra en Cronos.</p>
+            <p class="error-campo" id="err-reg-email-entrenador" aria-live="polite"></p>
+            <label for="reg-mensaje">Mensaje para tu entrenador (opcional)</label>
             <textarea id="reg-mensaje" name="mensaje" maxlength="500"
-                      placeholder="Por ejemplo: entreno con el grupo de medio fondo"></textarea>
+                      placeholder="Por ejemplo: soy Lucía, entreno contigo los martes"></textarea>
           </div>
 
           <fieldset class="campo" style="border:0;padding:0;margin:0">
@@ -162,7 +168,7 @@
             <p class="error-campo" id="err-reg-terminos" aria-live="polite"></p>
             <div class="casilla">
               <input id="reg-imagen" name="acepta_imagen" type="checkbox">
-              <label for="reg-imagen">Acepto que el club use fotos o vídeos en los que aparezca (opcional)</label>
+              <label for="reg-imagen">Acepto que mi entrenador use fotos o vídeos en los que aparezca (opcional)</label>
             </div>
           </fieldset>
 

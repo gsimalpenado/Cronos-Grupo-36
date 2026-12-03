@@ -49,5 +49,5 @@ debe llegar en español y el botón llevar a la página de nueva contraseña.
 ## Límite de envío
 
 El servidor de correo gratuito de Supabase envía **muy pocos correos por hora**.
-Para las pruebas basta. Para el club real, configurad un servidor propio en
+Para las pruebas basta. Para usar la app de verdad, configurad un servidor propio en
 **Authentication → SMTP Settings** (por ejemplo Resend, con plan gratuito).
