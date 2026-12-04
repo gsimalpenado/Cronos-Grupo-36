@@ -66,9 +66,8 @@ protege los datos son las políticas RLS. La **secret key no se escribe nunca**
 aquí ni en ningún archivo del repositorio.
 
 Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`,
-`004_seguridad_por_rol`, `005_entrenadores_sin_club`.
-Escritas y pendientes de aplicar: `006_obligatoriedad` (aprobada por el grupo) y
-`007_reglas_del_modelo_ec` (pendiente de aprobación).
+`004_seguridad_por_rol`, `005_entrenadores_sin_club`, `006_obligatoriedad`.
+Escrita y pendiente de aplicar: `007_reglas_del_modelo_ec`.
 
 El registro público («Allow new users to sign up») ya **se puede activar** cuando
 esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuenta
