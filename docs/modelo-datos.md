@@ -448,3 +448,37 @@ de una temporada y la semana 5 de la siguiente tendrían la misma clave.
 
 Pruebas: `supabase/pruebas/008_pruebas.sql`. Las pruebas 004–007 se han
 adaptado para dar también esos dos datos al crear semanas.
+
+---
+
+# Migración 009: guardar una sesión con sus tareas (`crear_sesion`)
+
+**El problema.** Desde la 007, toda sesión necesita al menos una tarea. La web
+guarda las cosas de una en una (primero la sesión y después cada tarea), así
+que la base de datos rechazaría la sesión por estar vacía.
+
+**La solución.** Una **función** dentro de la base de datos que recibe la
+sesión y su lista de tareas y lo guarda **todo junto**: si algo falla (por
+ejemplo, una tarea sin ejercicio), **no se guarda nada**. No crea ni cambia tablas.
+
+```js
+const { data: idSesion, error } = await Cronos.db.rpc("crear_sesion", {
+  p_sesion: { nombre_grupo: "Medio fondo", fecha_inicio: "2026-12-14", tipo_planificacion: "normal",
+              nombre_sesion: "Series 6x400", fecha: "2026-12-15", hora: "18:00", tipo_sesion: "series", volumen_km: 6 },
+  p_tareas: [
+    { nombre_tarea: "Calentamiento", id_ejercicio: "…", parte_sesion: "calentamiento", km: 2, porcentaje_vam: 70 },
+    { nombre_tarea: "400 m", id_ejercicio: "…", parte_sesion: "parte principal", repeticiones: 6,
+      km: 0.4, porcentaje_vam: 105, duracion_descanso: "00:01:30" },
+  ],
+});
+```
+
+- Los parámetros (`km`, `duracion`, `porcentaje_vam`, `porcentaje_1rm`,
+  `duracion_descanso`) son opcionales. Si el valor aún no existe en su tabla de
+  parámetros, se añade solo.
+- **Seguridad:** la función trabaja con los permisos de quien la llama
+  (`security invoker`), así que las políticas RLS siguen mandando: un entrenador
+  solo crea sesiones en **sus** grupos y con **sus** ejercicios; un atleta no
+  puede; sin iniciar sesión, ni siquiera se puede llamar.
+
+Pruebas: `supabase/pruebas/009_pruebas.sql` (7 pruebas).
