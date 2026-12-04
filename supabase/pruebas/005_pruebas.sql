@@ -139,7 +139,7 @@ select pg_temp.como('ent_a');
 set local role authenticated;
 insert into ejercicios (dni_entrenador, nombre_ejercicio) values ('91000001A', 'Carrera');
 insert into competiciones (dni_entrenador, nombre_competicion, temporada) values ('91000001A', 'Cross PRUEBA5', '2026');
-insert into semanas values ('2026-12-07', 'normal', 'PRUEBA5 Grupo A', 30);
+insert into semanas values ('2026-12-07', 'normal', 'PRUEBA5 Grupo A', 30, 1, date '2026-12-07' + 6);
 insert into sesiones (id_sesion, nombre_sesion, fecha_inicio, tipo_planificacion, nombre_grupo)
   values ('a5a5a5a5-0000-0000-0000-000000000001', 'Rodaje', '2026-12-07', 'normal', 'PRUEBA5 Grupo A');
 insert into tareas (nombre_tarea, id_ejercicio, id_sesion)
@@ -166,7 +166,7 @@ do $$ begin
 end $$;
 do $$ begin
   -- ent_b intenta usar un ejercicio de ent_a en una tarea de su grupo
-  insert into semanas values ('2026-12-07', 'normal', 'PRUEBA5 Grupo B', 20);
+  insert into semanas values ('2026-12-07', 'normal', 'PRUEBA5 Grupo B', 20, 1, date '2026-12-07' + 6);
   insert into sesiones (id_sesion, nombre_sesion, fecha_inicio, tipo_planificacion, nombre_grupo)
     values ('b5b5b5b5-0000-0000-0000-000000000001', 'Series', '2026-12-07', 'normal', 'PRUEBA5 Grupo B');
   begin
