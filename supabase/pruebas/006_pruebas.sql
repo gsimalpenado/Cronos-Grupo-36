@@ -39,7 +39,7 @@ do $$ begin
 end $$;
 
 -- 2. Sigue: solo semanas del propio grupo
-insert into semanas values ('2026-12-07', 'normal', 'PRUEBA6 A', 30), ('2026-12-07', 'normal', 'PRUEBA6 B', 30);
+insert into semanas values ('2026-12-07', 'normal', 'PRUEBA6 A', 30, 1, date '2026-12-07' + 6), ('2026-12-07', 'normal', 'PRUEBA6 B', 30, 1, date '2026-12-07' + 6);
 do $$ begin
   insert into atletas_semanas values ('96000003C', '2026-12-07', 'normal', 'PRUEBA6 A');
   begin

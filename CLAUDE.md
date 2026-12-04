@@ -67,7 +67,7 @@ aquí ni en ningún archivo del repositorio.
 
 Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`,
 `004_seguridad_por_rol`, `005_entrenadores_sin_club`, `006_obligatoriedad`,
-`007_reglas_del_modelo_ec`.
+`007_reglas_del_modelo_ec`, `008_semanas_numero_y_fin`.
 
 El registro público («Allow new users to sign up») ya **se puede activar** cuando
 esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuenta
@@ -158,6 +158,12 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
 - Toda sesión y todo circuito tienen al menos una tarea (triggers diferidos:
   se guardan junto con sus tareas en una sola operación).
 - Pruebas: `supabase/pruebas/007_pruebas.sql`.
+
+### Semanas (migración 008)
+
+- Clave de `semanas`: `fecha_inicio` + `tipo_planificacion` + `nombre_grupo` (no cambia).
+- Atributos obligatorios nuevos: `numero_semana` (> 0) y `fecha_fin` (≥ `fecha_inicio`).
+- Pruebas: `supabase/pruebas/008_pruebas.sql`.
 
 ## Reglas para Claude
 

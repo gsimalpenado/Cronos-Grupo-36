@@ -62,7 +62,7 @@ select pg_temp.registrar('sin_rol', 'atleta', null);
 select pg_temp.registrar('menor', 'atleta', 'PRUEBA4ATA', (current_date - interval '12 years')::date);
 
 -- Datos de cada grupo (como administrador de la base de datos)
-insert into semanas values ('2026-12-07', 'normal', 'PRUEBA Grupo A', 40), ('2026-12-07', 'normal', 'PRUEBA Grupo B', 30);
+insert into semanas values ('2026-12-07', 'normal', 'PRUEBA Grupo A', 40, 1, date '2026-12-07' + 6), ('2026-12-07', 'normal', 'PRUEBA Grupo B', 30, 1, date '2026-12-07' + 6);
 insert into sesiones (id_sesion, nombre_sesion, fecha_inicio, tipo_planificacion, nombre_grupo) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'Rodaje A', '2026-12-07', 'normal', 'PRUEBA Grupo A'),
   ('bbbbbbbb-0000-0000-0000-000000000001', 'Series B', '2026-12-07', 'normal', 'PRUEBA Grupo B');
@@ -96,7 +96,7 @@ do $$ begin
   assert (select count(*) from competiciones where nombre_competicion like 'PRUEBA%') = 1, 'no ve competiciones';
   assert (select count(*) from ejercicios where nombre_ejercicio like 'PRUEBA%') = 1, 'no ve ejercicios';
   begin
-    insert into semanas values ('2026-12-14', 'normal', 'PRUEBA Grupo A', 10);
+    insert into semanas values ('2026-12-14', 'normal', 'PRUEBA Grupo A', 10, 1, date '2026-12-14' + 6);
     raise exception 'el atleta creó una semana';
   exception when insufficient_privilege then null; end;
   begin
@@ -126,7 +126,7 @@ do $$ begin
   assert (select count(*) from tests_vam where dni_atleta like '9000000%') = 2, 'debería ver los tests de a1 y a2';
   assert (select count(*) from sesiones where nombre_grupo like 'PRUEBA%') = 1, 've sesiones del grupo B';
 
-  insert into semanas values ('2026-12-14', 'normal', 'PRUEBA Grupo A', 45);
+  insert into semanas values ('2026-12-14', 'normal', 'PRUEBA Grupo A', 45, 1, date '2026-12-14' + 6);
   insert into sesiones (nombre_sesion, fecha_inicio, tipo_planificacion, nombre_grupo)
     values ('Series A', '2026-12-14', 'normal', 'PRUEBA Grupo A');
   insert into tareas (nombre_tarea, id_ejercicio, id_sesion)
@@ -136,7 +136,7 @@ do $$ begin
   insert into grupos_entrenamiento (nombre_grupo, dni_entrenador) values ('PRUEBA Grupo A2', '90000002W');
 
   begin
-    insert into semanas values ('2026-12-14', 'normal', 'PRUEBA Grupo B', 99);
+    insert into semanas values ('2026-12-14', 'normal', 'PRUEBA Grupo B', 99, 1, date '2026-12-14' + 6);
     raise exception 'creó una semana en el grupo B';
   exception when insufficient_privilege then null; end;
   begin
@@ -184,7 +184,7 @@ set local role authenticated;
 do $$ begin
   assert (select count(*) from atletas where dni_atleta like '9000000%') = 4, 'el admin no ve todos los atletas';
   assert (select count(*) from grupos_entrenamiento where nombre_grupo like 'PRUEBA%') = 3, 'el admin no ve todos los grupos';
-  insert into semanas values ('2026-12-21', 'normal', 'PRUEBA Grupo B', 20);
+  insert into semanas values ('2026-12-21', 'normal', 'PRUEBA Grupo B', 20, 1, date '2026-12-21' + 6);
   update atletas set categoria_deportiva = 'sub18' where dni_atleta = '90000006Y';
   raise notice 'OK 4: el ADMIN ve y gestiona todos los grupos';
 end $$;

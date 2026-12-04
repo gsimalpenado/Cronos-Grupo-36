@@ -33,7 +33,7 @@ insert into grupos_entrenamiento (nombre_grupo, dni_entrenador) values ('PRUEBA7
 insert into codigos_invitacion (codigo, rol, nombre_grupo) values ('PRUEBA7ATL', 'atleta', 'PRUEBA7');
 select pg_temp.registrar('atl', '{"rol":"atleta","codigo":"PRUEBA7ATL"}');
 
-insert into semanas values ('2026-12-14', 'normal', 'PRUEBA7', 30);
+insert into semanas values ('2026-12-14', 'normal', 'PRUEBA7', 30, 1, date '2026-12-14' + 6);
 insert into ejercicios (id_ejercicio, dni_entrenador, nombre_ejercicio)
   values ('a7a7a7a7-0000-0000-0000-000000000001', '97000001H', 'carrera');
 insert into parametros_espaciales values (0.4) on conflict do nothing;

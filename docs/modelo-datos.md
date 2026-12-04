@@ -428,3 +428,23 @@ Consecuencias:
 muestra también el descanso.
 
 Pruebas: `supabase/pruebas/007_pruebas.sql`.
+
+---
+
+# Migración 008: nº de semana y fecha de fin
+
+El grupo añadió al diagrama el **nº de semana** y la **fecha de fin** de cada
+semana. Se eligió la opción más sencilla: la **clave de Semana no cambia**
+(fecha de inicio + tipo de planificación + grupo), y los dos datos nuevos son
+atributos normales.
+
+| Columna | Qué es | Reglas |
+|---|---|---|
+| `numero_semana` | Nº de la semana (1, 2, 3…) | Obligatorio y mayor que 0 |
+| `fecha_fin` | Último día de la semana | Obligatorio; no puede ser anterior a `fecha_inicio` |
+
+**¿Por qué no usar el nº de semana como clave?** Porque se repite: la semana 5
+de una temporada y la semana 5 de la siguiente tendrían la misma clave.
+
+Pruebas: `supabase/pruebas/008_pruebas.sql`. Las pruebas 004–007 se han
+adaptado para dar también esos dos datos al crear semanas.
