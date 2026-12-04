@@ -154,7 +154,46 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 .codigo-generado { font-family: ui-monospace, monospace; font-size: 1.4rem; font-weight: 800; letter-spacing: .1em; }
 .rejilla-grupos { display: grid; gap: 1rem; }
 
+/* ---------- Inicio del entrenador (dashboard) ---------- */
+.inicio { display: grid; gap: 1rem; margin-bottom: 2rem; }
+.inicio > * { margin: 0; }
+.saludo h1 { font-size: 1.9rem; margin-bottom: .5rem; }
+.saludo-estado { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; }
+.chip {
+  display: inline-flex; align-items: center; min-height: 32px;
+  padding: .2rem .8rem; border-radius: 2rem;
+  font-size: .95rem; font-weight: 700; text-decoration: none;
+  background: var(--linea); color: var(--tinta);
+}
+.chip-en-curso { background: var(--ok-fondo); color: #0b3d24; }
+.chip-hoy { background: var(--marca-suave); color: #4a1503; }
+.chip-aviso { background: var(--tinta); color: #fff; }
+a.chip { min-height: 44px; }
+
+.tarjeta.destacada { border: 2px solid var(--marca); }
+.sobretitulo { font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; color: var(--marca); margin-bottom: .5rem; }
+.proxima-cuando { font-size: 1.5rem; font-weight: 800; margin-bottom: .25rem; }
+.proxima-nombre { font-size: 1.2rem; margin-bottom: .25rem; }
+.destacada .boton { margin-top: .25rem; }
+.destacada .tareas { margin-top: 1rem; }
+
+.metricas { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.metrica {
+  margin: 0; padding: 1rem 1.25rem;
+  background: var(--tarjeta); border: 1px solid var(--linea); border-radius: 1rem;
+  display: grid; gap: .1rem;
+}
+.metrica strong { font-size: 2.2rem; line-height: 1; }
+.metrica span { color: var(--gris); font-size: .95rem; }
+
+.accesos { display: grid; gap: .75rem; }
+.accesos .ayuda { margin-top: .35rem; }
+.accesos .boton:disabled { cursor: not-allowed; opacity: 1; background: var(--fondo); color: var(--gris); border-color: var(--linea); }
+.titulo-seccion { font-size: 1.4rem; margin-top: .5rem; }
+.sin-margen { margin: 0; }
+
 @media (min-width: 40rem) {
+  .accesos { grid-template-columns: 1fr 1fr; align-items: start; }
   main { padding: 2rem 1rem; }
   .opciones-rol { grid-template-columns: 1fr 1fr; }
   .rejilla-grupos { grid-template-columns: 1fr 1fr; }

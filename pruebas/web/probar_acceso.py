@@ -81,6 +81,28 @@ with sync_playwright() as p:
     pg.fill("#entrar-email", "entrena@x.es"); pg.fill("#entrar-password", "bienbien1"); pg.press("#entrar-password", "Enter")
     pg.wait_for_url("**/entrenador.html", timeout=3000); pg.wait_for_timeout(400)
     ok("13 entrenador entra con Enter → «Mis grupos / semana»", "Medio fondo" in txt(pg, "#grupos") and "2 atletas" in txt(pg, "#grupos") and "Series 6x400" in txt(pg, "#grupos"))
+    # INICIO (dashboard, issue #21)
+    ok("13a inicio: saludo con el nombre de pila", txt(pg, "#saludo-nombre") == "Hola, Marta")
+    ok("13b inicio: estado del día y aviso de 1 solicitud pendiente",
+       ("Próxima hoy a las 23:58" in txt(pg, "#saludo-estado") or "en curso" in txt(pg, "#saludo-estado")) and "1 solicitud pendiente" in txt(pg, "#saludo-estado"), txt(pg, "#saludo-estado"))
+    ok("13c inicio: tarjeta de próxima sesión (cuándo, nombre, grupo y nº de tareas)",
+       "Hoy · 23:58" in txt(pg, "#proxima-contenido") and "Series 6x400" in txt(pg, "#proxima-contenido") and "Medio fondo · series · 2 tareas" in txt(pg, "#proxima-contenido"), txt(pg, "#proxima-contenido"))
+    oculto = not pg.is_visible("#proxima-tareas")
+    pg.click("#proxima-contenido >> text=Ver sesión"); pg.wait_for_timeout(100)
+    ok("13d «Ver sesión» despliega las tareas (aria-expanded)", oculto and pg.is_visible("#proxima-tareas") and "6 × 400 m (carrera)" in txt(pg, "#proxima-tareas")
+       and pg.get_attribute("#proxima-contenido button", "aria-expanded") == "true")
+    ok("13e inicio: resumen con 2 atletas y 1 sesión hoy", txt(pg, "#metrica-atletas") == "2" and txt(pg, "#metrica-hoy") == "1" and "sesión hoy" in txt(pg, "#metrica-hoy-texto"))
+    ok("13f accesos rápidos: «Programar sesión» (próximamente) y «Ver mis atletas»",
+       pg.is_disabled("text=Programar sesión") and pg.get_attribute("text=Ver mis atletas", "href") == "mis-atletas.html")
+    casos = pg.evaluate("""() => {
+      const c = Cronos.inicio.calcularDia, H = '2026-12-07', M = '2026-12-08';
+      const s = [{ fecha: H, hora: '18:00:00', nombre_sesion: 'A' }, { fecha: M, hora: '10:00:00', nombre_sesion: 'B' }];
+      const r = (x) => [x.estado.texto, x.proxima ? x.proxima.nombre_sesion : null, x.sesionesHoy];
+      return [r(c([], H, 600)), r(c(s, H, 17*60)), r(c(s, H, 18*60+30)), r(c(s, H, 20*60)), r(c([{ fecha: H, hora: null, nombre_sesion: 'C' }], H, 600))];
+    }""")
+    ok("13g estado del día: libre / próxima / en curso / ya pasó / sin hora", casos == [
+        ["Día libre", None, 0], ["Próxima hoy a las 18:00", "A", 1], ["Sesión en curso", "A", 1], ["Sin más sesiones hoy", "B", 1], ["Tienes sesión hoy", "C", 1]], str(casos))
+    pg.screenshot(path="pruebas/web/capturas/d_inicio_entrenador.png", full_page=True)
     pg.click("text=Crear código para invitar atletas"); pg.wait_for_timeout(300)
     ins = llamadas(pg, "insert:codigos_invitacion")
     ok("14 crear código → código de atleta para su grupo y enlace ?codigo=",
@@ -100,6 +122,25 @@ with sync_playwright() as p:
     pg.click("#solicitudes >> text=Pulsa otra vez para rechazar"); pg.wait_for_timeout(400)
     ok("14g la segunda pulsación rechaza la solicitud", llamadas(pg, "rpc:rechazar_solicitud") == [{"p_id_solicitud": 7}])
     ok("14b sin errores de JavaScript (entrenador)", not errs, str(errs))
+
+    # MIS ATLETAS
+    pg.goto(BASE + "mis-atletas.html"); pg.wait_for_timeout(500)
+    ok("14h «Mis atletas»: atletas agrupados por grupo, con edad, sexo y categoría",
+       "2 atletas en tus grupos" in txt(pg, "#total-atletas") and "Medio fondo" in txt(pg, "#lista-atletas") and "Lucía Atleta" in txt(pg, "#lista-atletas")
+       and "Hugo Corredor" in txt(pg, "#lista-atletas") and "femenino · sub18" in txt(pg, "#lista-atletas") and "años" in txt(pg, "#lista-atletas"))
+    ok("14i sin errores de JavaScript (mis atletas)", not errs, str(errs))
+
+    # ENTRENADOR RECIÉN REGISTRADO (sin grupos), en el móvil
+    pg, errs = nueva(b, sesion={"user": {"id": "u-nuevo", "email": "nuevo@x.es"}})
+    pg.goto(BASE + "entrenador.html"); pg.wait_for_timeout(600)
+    ok("14j entrenador nuevo: «Hola, Iván», día libre, 0 y 0, y le guía a crear su primer grupo",
+       txt(pg, "#saludo-nombre") == "Hola, Iván" and "Día libre" in txt(pg, "#saludo-estado") and txt(pg, "#metrica-atletas") == "0"
+       and txt(pg, "#metrica-hoy") == "0" and pg.get_attribute("text=Crear mi primer grupo", "href") == "#titulo-nuevo-grupo")
+    pequenos = pg.evaluate("""[...document.querySelectorAll('#inicio button, #inicio a')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.textContent.trim())""")
+    ancho = pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    ok("14k inicio en el móvil: botones de al menos 44 px y nada se sale de la pantalla", not pequenos and ancho, str(pequenos))
+    pg.screenshot(path="pruebas/web/capturas/m_inicio_entrenador_nuevo.png", full_page=True)
+    ok("14l sin errores de JavaScript (entrenador nuevo)", not errs, str(errs))
 
     # DOBLE ROL, PENDIENTE, MENOR
     pg, errs = nueva(b, sesion={"user": {"id": "u-doble", "email": "doble@x.es"}})

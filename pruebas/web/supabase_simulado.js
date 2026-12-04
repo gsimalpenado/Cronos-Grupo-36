@@ -9,16 +9,18 @@
     "pendiente@x.es":  { pass: "bienbien1", id: "u-pend", perfil: { nombre_apellidos: "Pendiente", estado: "activo", dni: "44444444A" }, roles: [], solicitud: { rol_solicitado: "atleta", estado: "pendiente" } },
     "menor@x.es":      { pass: "bienbien1", id: "u-menor", perfil: { nombre_apellidos: "Menor", estado: "pendiente_consentimiento", dni: "55555555K" }, roles: ["atleta"] },
     "sinconfirmar@x.es": { pass: "bienbien1", noConfirmado: true },
+    "nuevo@x.es":      { pass: "bienbien1", id: "u-nuevo", perfil: { nombre_apellidos: "Iván Nuevo", estado: "activo", dni: "66666666Q" }, roles: ["entrenador"], vacio: true },
   };
   const CODIGOS = { ATL123: { rol: "atleta", nombre_grupo: "Medio fondo" }, ENT999: { rol: "entrenador", nombre_grupo: null } };
   const DATOS = {
     sesiones: [
-      { id_sesion: "s1", nombre_sesion: "Series 6x400", fecha: hoy, hora: "18:00:00", tipo_sesion: "series", volumen_km: 6, nombre_grupo: "Medio fondo",
+      { id_sesion: "s1", nombre_sesion: "Series 6x400", fecha: hoy, hora: "23:58:00", tipo_sesion: "series", volumen_km: 6, nombre_grupo: "Medio fondo",
         tareas: [{ nombre_tarea: "Calentamiento", ejercicios: { nombre_ejercicio: "carrera continua" }, parte_sesion: "calentamiento", repeticiones: null, tareas_km: { km: 2 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 70 }, tareas_1rm: null, tareas_descansos: null },
                  { nombre_tarea: "400 m", ejercicios: { nombre_ejercicio: "carrera" }, parte_sesion: "parte principal", repeticiones: 6, tareas_km: { km: 0.4 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 105 }, tareas_1rm: null, tareas_descansos: { duracion_descanso: "00:01:30" } }] },
     ],
     grupos_entrenamiento: [{ nombre_grupo: "Medio fondo", especialidad: "800-1500" }],
-    atletas: [{ nombre_grupo: "Medio fondo" }, { nombre_grupo: "Medio fondo" }],
+    atletas: [{ dni_atleta: "11111111H", nombre_apellidos: "Lucía Atleta", fecha_nacimiento: "2008-03-01", sexo: "femenino", categoria_deportiva: "sub18", nombre_grupo: "Medio fondo" },
+              { dni_atleta: "77777777B", nombre_apellidos: "Hugo Corredor", fecha_nacimiento: null, sexo: "masculino", categoria_deportiva: null, nombre_grupo: "Medio fondo" }],
   };
   window.__llamadas = [];
   const anotar = (q, a) => window.__llamadas.push({ q, a: JSON.parse(JSON.stringify(a ?? null)) });
@@ -36,6 +38,7 @@
         if (filtros.id_usuario) return { data: c && c.solicitud ? [c.solicitud] : [], error: null };   // la mía
         return { data: window.__resueltas ? [] : (c && c.recibidas) || [], error: null };              // las que me llegan
       }
+      if (c && c.vacio) return { data: [], error: null };      // entrenador recién registrado
       return { data: DATOS[tabla] || [], error: null };
     };
     const q = {

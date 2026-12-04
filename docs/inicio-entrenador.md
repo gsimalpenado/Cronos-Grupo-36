@@ -1,0 +1,41 @@
+# Inicio del entrenador (dashboard)
+
+Lo primero que ve un entrenador al entrar en la app (`public/entrenador.html`).
+Issue principal: #21.
+
+## Bloques (de arriba abajo)
+
+| # | Bloque | Qué enseña | Dónde está el código | Issue |
+|---|---|---|---|---|
+| 1 | Saludo y estado | «Hola, Marta» y una etiqueta: *Sesión en curso*, *Próxima hoy a las 18:00*, *Sin más sesiones hoy* o *Día libre*. Si hay solicitudes de atletas, otra etiqueta que lleva a ellas | `pintarSaludo` en `js/inicio-entrenador.js` | #22 |
+| 2 | Próxima sesión | Cuándo («Hoy · 18:00»), nombre, grupo, tipo y nº de tareas. «Ver sesión» despliega las tareas. Sin grupos: «Crear mi primer grupo» | `pintarProxima` | #23 |
+| 3 | Resumen | Atletas en sus grupos y sesiones de hoy | `pintarResumen` | #24 |
+| 4 | Accesos rápidos | «Programar sesión» (desactivado hasta que exista la pantalla de planificar, #27) y «Ver mis atletas» (`mis-atletas.html`) | HTML de `entrenador.html` | #25 |
+
+Debajo sigue lo de antes: solicitudes, «Mis grupos» con sus códigos y «Crear un grupo».
+
+## Cómo se calcula el estado del día
+
+La función `calcularDia(sesiones, hoy, ahora)` recibe las sesiones de hoy en
+adelante y la hora actual en minutos:
+
+- **En curso:** una sesión de hoy empezó hace menos de 90 minutos (las sesiones
+  no tienen hora de fin; 90 minutos es la duración que se supone).
+- **Próxima:** la que está en curso o, si no, la primera que aún no ha
+  terminado (hoy o días siguientes).
+
+## Datos
+
+No hace falta cambiar la base de datos: las políticas RLS ya hacen que cada
+entrenador reciba solo sus grupos, sus atletas y sus sesiones.
+
+## Fuera de esta pantalla (de momento)
+
+- **Programar sesión:** necesita la pantalla de planificar y la migración 009 (#27).
+- **Pasar lista:** la base de datos no guarda la asistencia; decidir si se añade (#28).
+
+## Pruebas
+
+`pruebas/web/probar_acceso.py`, pruebas 13a–13g y 14h–14l (saludo, próxima
+sesión, resumen, accesos, estado del día, «Mis atletas» y entrenador recién
+registrado en el móvil).
