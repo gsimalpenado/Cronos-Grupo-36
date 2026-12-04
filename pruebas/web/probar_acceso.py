@@ -65,7 +65,7 @@ with sync_playwright() as p:
     ok("8b tipo de teclado de correo", pg.get_attribute("#entrar-email", "type") == "email" and pg.get_attribute("#entrar-email", "inputmode") == "email")
     pg.fill("#entrar-password", "bienbien1"); pg.click("#form-entrar button[type=submit]"); pg.wait_for_url("**/atleta.html", timeout=3000); pg.wait_for_timeout(400)
     ok("9 atleta entra → «Mi entrenamiento de hoy» con su sesión y tareas",
-       "Series 6x400" in txt(pg, "#sesiones-hoy") and "105 % VAM" in txt(pg, "#sesiones-hoy") and "carrera continua" in txt(pg, "#sesiones-hoy") and "Lucía Atleta" in txt(pg, "#usuario-nombre"))
+       "Series 6x400" in txt(pg, "#sesiones-hoy") and "105 % VAM" in txt(pg, "#sesiones-hoy") and "0.4 km" in txt(pg, "#sesiones-hoy") and "descanso 00:01:30" in txt(pg, "#sesiones-hoy") and "carrera continua" in txt(pg, "#sesiones-hoy") and "Lucía Atleta" in txt(pg, "#usuario-nombre"))
     pg.screenshot(path="pruebas/web/capturas/m_atleta.png", full_page=True)
     pg.goto(BASE + "index.html"); pg.wait_for_timeout(400)
     ok("10 sesión recordada: al volver a abrir va directo al panel", pg.url.endswith("atleta.html"))

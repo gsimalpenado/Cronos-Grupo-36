@@ -14,8 +14,8 @@
   const DATOS = {
     sesiones: [
       { id_sesion: "s1", nombre_sesion: "Series 6x400", fecha: hoy, hora: "18:00:00", tipo_sesion: "series", volumen_km: 6, nombre_grupo: "Medio fondo",
-        tareas: [{ nombre_tarea: "Calentamiento", ejercicios: { nombre_ejercicio: "carrera continua" }, parte_sesion: "calentamiento", repeticiones: null, km: 2, duracion: null, porcentaje_vam: 70, porcentaje_1rm: null },
-                 { nombre_tarea: "400 m", ejercicios: { nombre_ejercicio: "carrera" }, parte_sesion: "parte principal", repeticiones: 6, km: 0.4, duracion: null, porcentaje_vam: 105, porcentaje_1rm: null }] },
+        tareas: [{ nombre_tarea: "Calentamiento", ejercicios: { nombre_ejercicio: "carrera continua" }, parte_sesion: "calentamiento", repeticiones: null, tareas_km: { km: 2 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 70 }, tareas_1rm: null, tareas_descansos: null },
+                 { nombre_tarea: "400 m", ejercicios: { nombre_ejercicio: "carrera" }, parte_sesion: "parte principal", repeticiones: 6, tareas_km: { km: 0.4 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 105 }, tareas_1rm: null, tareas_descansos: { duracion_descanso: "00:01:30" } }] },
     ],
     grupos_entrenamiento: [{ nombre_grupo: "Medio fondo", especialidad: "800-1500" }],
     atletas: [{ nombre_grupo: "Medio fondo" }, { nombre_grupo: "Medio fondo" }],

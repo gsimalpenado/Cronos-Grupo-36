@@ -367,3 +367,64 @@ comprueba al empezar que lo siguen estando; si no, se para sin cambiar nada.
 
 `supabase/pruebas/005_pruebas.sql` comprueba todo lo anterior. Las de 003 y 004
 se han adaptado al comportamiento nuevo y siguen pasando.
+
+---
+
+# Migración 006: obligatoriedad de las relaciones
+
+Tras revisar la obligatoriedad de cada relación del modelo E-R (participación
+**(mín, máx)** de cada entidad), el grupo aprobó cuatro reglas nuevas:
+
+| # | Regla | Cómo se hace | En el diagrama |
+|---|---|---|---|
+| 1 | **Todo grupo tiene entrenador** | `grupos_entrenamiento.dni_entrenador` pasa a `not null`. Al borrar un entrenador se borran sus grupos (`cascade`), siempre que ya no tengan atletas (ver 007). Antes se borra el grupo de prueba «Medio Fondo», que no tenía entrenador | Dirige: Grupo **(1,1)** |
+| 2 | **Un atleta solo sigue semanas de su grupo** | Trigger `comprobar_atleta_semana` en `atletas_semanas` | Regla (no se dibuja) |
+| 3 | **Toda solicitud de atleta va a un entrenador** | `check (rol_solicitado <> 'atleta' or dni_entrenador is not null)` | Entrenador–Solicitud: Solicitud **(1,1)** |
+| 4 | **Para inscribirse en una prueba hay que participar en su competición** | Trigger `comprobar_inscripcion_prueba` en `inscripciones_pruebas`. Al quitar a un atleta de una competición, el trigger `quitar_inscripciones_al_dejar_competicion` borra sus inscripciones en esas pruebas | Regla (no se dibuja) |
+
+**¿Qué es un trigger?** Una función que la base de datos ejecuta sola antes o
+después de guardar una fila. Se usa cuando la regla necesita mirar **otra**
+tabla, algo que un `check` no puede hacer. Vale para todos, también para un admin.
+
+**Efecto en la web:** una cuenta que solo es admin (sin rol de entrenador) ya no
+puede crear grupos; el panel lo explica.
+
+Pruebas: `supabase/pruebas/006_pruebas.sql`.
+
+---
+
+# Migración 007: tablas según las reglas del modelo E-C
+
+Los apuntes de clase («Obtención de relaciones a partir del modelo EC») dicen
+dónde va cada clave en una relación 1:N, mirando si la entidad del lado **N**
+es obligatoria (punto **dentro**) u opcional (punto **fuera**):
+
+- **Regla 4** (N obligatoria): la clave del lado «1» se añade a la tabla del lado «N».
+- **Regla 5** (N opcional): hace falta **otra tabla** para el rombo, con las claves de las dos entidades.
+
+Y piden **evitar los valores nulos**. Con eso, el grupo decidió:
+
+| # | Cambio | Por qué |
+|---|---|---|
+| 1 | **5 tablas nuevas** para los «tiene» de Tarea: `tareas_descansos`, `tareas_km`, `tareas_duracion`, `tareas_vam`, `tareas_1rm` (clave: `id_tarea`). Se quitan las 5 columnas de `tareas` | Una tarea no siempre lleva cada parámetro → Tarea opcional → regla 5 |
+| 2 | `atletas.nombre_grupo` **obligatorio**. No se puede borrar un grupo con atletas | Todo atleta entra con el código de un grupo o con una solicitud que su entrenador aprueba metiéndolo en un grupo → regla 4. Se borran las 2 fichas de prueba sin grupo (issue #10) |
+| 3 | `puntuaciones_equipo.id_prueba_competicion` **obligatorio** | Evitar nulos: toda puntuación sale de una prueba |
+| 4 | Toda **sesión** y todo **circuito** tienen **al menos una tarea** | Punto dentro en el diagrama: el grupo no quiere sesiones ni circuitos vacíos |
+
+**Sesión y circuito con tareas.** La sesión se crea antes que sus tareas, así
+que la regla no puede comprobarse fila a fila. Se usan *triggers diferidos*:
+la comprobación se hace al **final de la operación completa** (la transacción).
+Consecuencias:
+
+- Para crear una sesión o un circuito, hay que guardarlos **junto con sus
+  tareas en una sola operación**. Cuando la web tenga la pantalla de
+  planificar, lo hará con una función de la base de datos que lo guarde todo a la vez.
+- No se puede quitar la **última** tarea de una sesión o de un circuito
+  (sí se puede borrar la sesión o el circuito enteros).
+- Si una tarea es la última de un circuito, tampoco se puede borrar su sesión
+  hasta quitar antes ese circuito o ponerle otra tarea.
+
+**Web:** la pantalla del atleta lee ahora los parámetros de sus tablas y
+muestra también el descanso.
+
+Pruebas: `supabase/pruebas/007_pruebas.sql`.

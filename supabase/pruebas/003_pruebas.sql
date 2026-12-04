@@ -16,7 +16,9 @@
 begin;
 
 -- ---------- Preparación (como administrador de la base de datos) ----------
-insert into grupos_entrenamiento (nombre_grupo) values ('PRUEBA Medio fondo');
+-- Desde la 006 un grupo necesita entrenador: se crea antes su ficha
+insert into entrenadores (dni_entrenador, nombre_apellidos) values ('11111111H', 'Entrenadora Prueba');
+insert into grupos_entrenamiento (nombre_grupo, dni_entrenador) values ('PRUEBA Medio fondo', '11111111H');
 insert into codigos_invitacion (codigo, rol, usos_maximos)
   values ('PRUEBAENTR', 'entrenador', 5);
 insert into codigos_invitacion (codigo, rol, nombre_grupo, usos_maximos)
@@ -50,8 +52,6 @@ do $$ begin
   raise notice 'OK 1: entrenador con código → rol entrenador y ficha creada';
 end $$;
 
-update grupos_entrenamiento set dni_entrenador = '11111111H'
-  where nombre_grupo = 'PRUEBA Medio fondo';
 
 -- 2. Atleta con código (en minúsculas y con guion en el DNI: se normalizan)
 insert into auth.users (id, email, raw_user_meta_data)
