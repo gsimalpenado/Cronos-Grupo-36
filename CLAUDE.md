@@ -68,7 +68,7 @@ aquí ni en ningún archivo del repositorio.
 
 Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`,
 `004_seguridad_por_rol`, `005_entrenadores_sin_club`, `006_obligatoriedad`,
-`007_reglas_del_modelo_ec`, `008_semanas_numero_y_fin`.
+`007_reglas_del_modelo_ec`, `008_semanas_numero_y_fin`, `009_crear_sesion`.
 
 El registro público («Allow new users to sign up») ya **se puede activar** cuando
 esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuenta
@@ -165,6 +165,14 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
 - Clave de `semanas`: `fecha_inicio` + `tipo_planificacion` + `nombre_grupo` (no cambia).
 - Atributos obligatorios nuevos: `numero_semana` (> 0) y `fecha_fin` (≥ `fecha_inicio`).
 - Pruebas: `supabase/pruebas/008_pruebas.sql`.
+
+### Crear sesiones (migración 009)
+
+- Una sesión **se crea siempre con** `Cronos.db.rpc("crear_sesion", { p_sesion, p_tareas })`:
+  guarda la sesión y sus tareas (con sus parámetros) en una sola operación.
+  No insertar en `sesiones` directamente desde la web.
+- `security invoker`: las políticas RLS siguen aplicándose.
+- Pruebas: `supabase/pruebas/009_pruebas.sql`.
 
 ## Reglas para Claude
 
