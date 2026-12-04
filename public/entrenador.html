@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#16131f">
-  <title>CRONOS · Mis grupos</title>
+  <title>CRONOS · Inicio</title>
   <link rel="stylesheet" href="css/marca.css">
   <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
   <header class="cabecera">
-    <a class="marca" href="entrenador.html" data-marca aria-label="Mis grupos"></a>
+    <a class="marca" href="entrenador.html" data-marca aria-label="Inicio"></a>
     <nav class="cabecera-acciones" aria-label="Cuenta">
       <span id="usuario-nombre"></span>
       <span id="etiqueta-admin" class="etiqueta-rol" hidden>admin</span>
@@ -21,7 +21,36 @@
 
   <main id="contenido" class="ancho" hidden>
     <p id="aviso-general" class="aviso error" role="alert" hidden></p>
-    <p class="aviso info">Panel provisional: tus grupos, sus sesiones de esta semana, las solicitudes de tus atletas y los códigos para invitarlos.</p>
+
+    <!-- ============ INICIO (dashboard) · issue #21 ============ -->
+    <div id="inicio" class="inicio" aria-busy="true">
+      <!-- 1. Saludo y estado del día (#22) -->
+      <section class="saludo" aria-labelledby="saludo-nombre">
+        <h1 id="saludo-nombre">Hola</h1>
+        <p id="saludo-estado" class="saludo-estado" aria-live="polite"></p>
+      </section>
+
+      <!-- 2. Próxima sesión (#23) -->
+      <section class="tarjeta destacada" aria-labelledby="proxima-titulo">
+        <h2 id="proxima-titulo" class="sobretitulo">Próxima sesión</h2>
+        <div id="proxima-contenido"><p class="muted">Cargando…</p></div>
+      </section>
+
+      <!-- 3. Resumen (#24) -->
+      <section class="metricas" aria-label="Resumen">
+        <p class="metrica"><strong id="metrica-atletas">–</strong> <span id="metrica-atletas-texto">atletas en tus grupos</span></p>
+        <p class="metrica"><strong id="metrica-hoy">–</strong> <span id="metrica-hoy-texto">sesiones hoy</span></p>
+      </section>
+
+      <!-- 4. Accesos rápidos (#25) -->
+      <nav class="accesos" aria-label="Accesos rápidos">
+        <div>
+          <button type="button" class="boton" disabled aria-describedby="nota-programar">Programar sesión</button>
+          <p id="nota-programar" class="ayuda">Próximamente: llegará con la pantalla de planificar.</p>
+        </div>
+        <a class="boton secundario" href="mis-atletas.html">Ver mis atletas</a>
+      </nav>
+    </div>
 
     <!-- Solicitudes de atletas que se registraron sin código y escribieron tu correo -->
     <section id="seccion-solicitudes" class="tarjeta" aria-labelledby="titulo-solicitudes" hidden>
@@ -29,7 +58,7 @@
       <div id="solicitudes" aria-live="polite"></div>
     </section>
 
-    <h1>Mis grupos · <span id="rango-semana"></span></h1>
+    <h2 class="titulo-seccion">Mis grupos · <span id="rango-semana"></span></h2>
     <p class="muted">Tus atletas también pueden pedirte entrar sin código: al registrarse, escriben tu correo
       (<strong id="mi-correo"></strong>) y te llega su solicitud aquí.</p>
     <div id="grupos" class="rejilla-grupos"><p class="muted">Cargando…</p></div>
@@ -58,8 +87,10 @@
   <script src="config.js"></script>
   <script src="js/comun.js"></script>
   <script src="js/panel.js"></script>
+  <script src="js/inicio-entrenador.js"></script>
   <script>
-    // Panel provisional del entrenador (y del admin).
+    // Inicio del entrenador (y del admin): resumen arriba (js/inicio-entrenador.js)
+    // y debajo sus solicitudes, sus grupos y «Crear un grupo».
     // Gracias a las políticas RLS: un entrenador solo recibe SUS grupos;
     // un admin recibe todos.
     (async function () {
@@ -77,19 +108,29 @@
       // Semana actual: de lunes a domingo
       const diaSemana = (new Date().getDay() + 6) % 7;   // 0 = lunes
       const lunes = hoyTexto(-diaSemana), domingo = hoyTexto(6 - diaSemana);
-      $("rango-semana").textContent = "semana del " + fechaLarga(lunes).replace(/^\w+ /, "");
+      $("rango-semana").textContent = "semana del " + fechaLarga(lunes).replace(/^[^ ]+ /, "");
 
       async function cargar() {
-        const [grupos, sesiones, atletas] = await Promise.all([
+        const [grupos, sesiones, atletas, proximas] = await Promise.all([
           db.from("grupos_entrenamiento").select("nombre_grupo, especialidad").order("nombre_grupo"),
           db.from("sesiones").select("nombre_sesion, fecha, hora, tipo_sesion, nombre_grupo")
             .gte("fecha", lunes).lte("fecha", domingo).order("fecha").order("hora"),
           db.from("atletas").select("nombre_grupo"),
+          // Para el inicio: sesiones de hoy en adelante, con sus tareas
+          db.from("sesiones").select("id_sesion, nombre_sesion, fecha, hora, tipo_sesion, nombre_grupo, tareas(nombre_tarea, repeticiones, ejercicios(nombre_ejercicio))")
+            .gte("fecha", hoyTexto()).order("fecha").order("hora", { nullsFirst: false }).limit(30),
         ]);
-        const error = grupos.error || sesiones.error || atletas.error;
-        if (error) return avisoGeneral("No se han podido cargar tus grupos: " + error.message);
+        const error = grupos.error || sesiones.error || atletas.error || proximas.error;
+        if (error) return avisoGeneral("No se han podido cargar tus grupos: " + (error.message || error));
 
-        cargarSolicitudes(grupos.data);
+        const nSolicitudes = await cargarSolicitudes(grupos.data);
+        Cronos.inicio.pintar({
+          nombre: cuenta.perfil.nombre_apellidos,
+          sesiones: proximas.data,
+          nAtletas: atletas.data.length,
+          nGrupos: grupos.data.length,
+          nSolicitudes,
+        });
 
         const caja = $("grupos");
         caja.replaceChildren();
@@ -127,16 +168,17 @@
 
       // Solicitudes pendientes. Las políticas RLS hacen que cada entrenador
       // reciba solo las que van dirigidas a él (un admin, todas).
+      // Devuelve cuántas hay (para el aviso del saludo).
       async function cargarSolicitudes(misGrupos) {
         const { data, error } = await db.from("solicitudes_alta")
           .select("id_solicitud, mensaje, creada_en, perfil:perfiles!solicitudes_alta_id_usuario_fkey(nombre_apellidos, fecha_nacimiento)")
           .eq("estado", "pendiente").eq("rol_solicitado", "atleta")
           .order("creada_en");
         const seccion = $("seccion-solicitudes"), caja = $("solicitudes");
-        if (error) { seccion.hidden = false; caja.replaceChildren(el("p", "No se han podido cargar las solicitudes: " + error.message, "aviso error")); return; }
+        if (error) { seccion.hidden = false; caja.replaceChildren(el("p", "No se han podido cargar las solicitudes: " + error.message, "aviso error")); return 0; }
         seccion.hidden = !data.length;
         caja.replaceChildren();
-        if (!data.length) return;
+        if (!data.length) return 0;
 
         const lista = el("ul", null, "lista");
         for (const s of data) {
@@ -183,6 +225,7 @@
           lista.append(li);
         }
         caja.append(lista);
+        return data.length;
       }
 
       // Rechazar pide una segunda pulsación (sin ventanas emergentes)

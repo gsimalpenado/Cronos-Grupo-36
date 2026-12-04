@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16131f">
+  <title>CRONOS · Mis atletas</title>
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <a class="marca" href="entrenador.html" data-marca aria-label="Inicio"></a>
+    <nav class="cabecera-acciones" aria-label="Cuenta">
+      <span id="usuario-nombre"></span>
+      <a id="cambiar-panel" class="boton claro pequeno" hidden></a>
+      <button type="button" id="boton-salir" class="boton claro pequeno">Salir</button>
+    </nav>
+  </header>
+
+  <main id="contenido" class="ancho" hidden>
+    <p><a href="entrenador.html">← Volver al inicio</a></p>
+    <p id="aviso-general" class="aviso error" role="alert" hidden></p>
+    <h1>Mis atletas</h1>
+    <p id="total-atletas" class="muted"></p>
+    <div id="lista-atletas" class="rejilla-grupos" aria-live="polite"><p class="muted">Cargando…</p></div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/panel.js"></script>
+  <script>
+    // Lista de los atletas del entrenador, agrupados por grupo (issue #25).
+    // Solo lectura. Las políticas RLS hacen que cada entrenador reciba solo
+    // los atletas de SUS grupos (un admin, todos).
+    (async function () {
+      const { db, $, abrirPanel, el, avisoGeneral, edad } = window.Cronos;
+      await abrirPanel("entrenador");
+
+      const [grupos, atletas] = await Promise.all([
+        db.from("grupos_entrenamiento").select("nombre_grupo, especialidad").order("nombre_grupo"),
+        db.from("atletas").select("dni_atleta, nombre_apellidos, fecha_nacimiento, sexo, categoria_deportiva, nombre_grupo")
+          .order("nombre_apellidos"),
+      ]);
+      const error = grupos.error || atletas.error;
+      if (error) return avisoGeneral("No se han podido cargar tus atletas: " + error.message);
+
+      const n = atletas.data.length;
+      $("total-atletas").textContent = n === 1 ? "1 atleta en tus grupos" : n + " atletas en tus grupos";
+
+      const caja = $("lista-atletas");
+      caja.replaceChildren();
+      if (!grupos.data.length) {
+        caja.append(el("p", "Todavía no tienes grupos. Créalos desde el inicio y comparte su código con tus atletas.", "muted"));
+        return;
+      }
+      for (const g of grupos.data) {
+        const suyos = atletas.data.filter((a) => a.nombre_grupo === g.nombre_grupo);
+        const tarjeta = el("section", null, "tarjeta");
+        tarjeta.append(el("h2", g.nombre_grupo));
+        tarjeta.append(el("p", [g.especialidad, suyos.length + (suyos.length === 1 ? " atleta" : " atletas")].filter(Boolean).join(" · "), "muted"));
+        if (!suyos.length) {
+          tarjeta.append(el("p", "Aún no hay atletas en este grupo. Invítalos con un código desde el inicio.", "muted"));
+        } else {
+          const lista = el("ul", null, "lista");
+          for (const a of suyos) {
+            const li = el("li");
+            li.append(el("strong", a.nombre_apellidos));
+            const datos = [a.fecha_nacimiento ? edad(a.fecha_nacimiento) + " años" : null, a.sexo, a.categoria_deportiva].filter(Boolean);
+            if (datos.length) li.append(el("p", datos.join(" · "), "muted sin-margen"));
+            lista.append(li);
+          }
+          tarjeta.append(lista);
+        }
+        caja.append(tarjeta);
+      }
+    })();
+  </script>
+</body>
+</html>

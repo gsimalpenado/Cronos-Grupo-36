@@ -42,7 +42,8 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 |---|---|
 | `index.html` + `js/acceso.js` | Acceso: entrar (contraseña, enlace mágico, contraseña olvidada) y crear cuenta (con código o solicitud) |
 | `atleta.html` | Panel del atleta: «Mi entrenamiento de hoy» |
-| `entrenador.html` | Panel del entrenador o admin: «Mis grupos / semana», solicitudes de atletas y códigos de invitación |
+| `entrenador.html` + `js/inicio-entrenador.js` | Inicio del entrenador o admin: saludo y estado del día, próxima sesión, resumen, accesos rápidos; debajo, solicitudes, «Mis grupos» y códigos de invitación (`docs/inicio-entrenador.md`) |
+| `mis-atletas.html` | Lista de los atletas del entrenador, por grupo (solo lectura) |
 | `nueva-contrasena.html`, `privacidad.html`, `404.html` | Páginas auxiliares |
 | `config.js` | Configuración de la app (nombre, logo, contacto, Supabase, versión de textos legales) |
 | `css/marca.css` | Colores de la app. `css/estilos.css`: estilos comunes, primero móvil |
