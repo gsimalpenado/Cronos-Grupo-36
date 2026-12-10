@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16131f">
+  <title>CRONOS · Planificación</title>
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <a class="marca" href="entrenador.html" data-marca aria-label="Inicio"></a>
+    <nav class="cabecera-acciones" aria-label="Cuenta">
+      <span id="usuario-nombre"></span>
+      <a id="cambiar-panel" class="boton claro pequeno" hidden></a>
+      <button type="button" id="boton-salir" class="boton claro pequeno">Salir</button>
+    </nav>
+  </header>
+
+  <main id="contenido" class="ancho" hidden>
+    <p><a href="entrenador.html">← Volver al inicio</a></p>
+    <h1>Planificación</h1>
+    <p class="muted">Cada grupo planifica sus <strong>semanas</strong>; cada semana tiene sus <strong>sesiones</strong>, y cada sesión, sus <strong>tareas</strong>.</p>
+    <p id="aviso-general" class="aviso error" role="alert" hidden></p>
+    <p id="aviso-ok" class="aviso ok" role="status" hidden></p>
+
+    <!-- Sin grupos (entrenador recién registrado) -->
+    <section id="sin-grupos" class="tarjeta" hidden>
+      <h2>Primero, un grupo</h2>
+      <p class="muted">Para planificar necesitas al menos un grupo de entrenamiento.</p>
+      <a class="boton" href="entrenador.html#titulo-nuevo-grupo">Crear mi primer grupo</a>
+    </section>
+    <p id="solo-entrenadores" class="aviso info" hidden>Solo los entrenadores planifican: cada sesión se monta con los ejercicios de su entrenador.</p>
+
+    <div id="zona-plan" hidden>
+      <!-- 1. Elegir grupo -->
+      <div id="pestanas-grupos" class="pestanas-grupos" role="tablist" aria-label="Grupo"></div>
+
+      <!-- 2. Semanas del grupo -->
+      <section aria-labelledby="titulo-semanas">
+        <div class="fila-titulo">
+          <h2 id="titulo-semanas">Semanas</h2>
+          <button type="button" id="abrir-semana" class="boton secundario pequeno" aria-expanded="false" aria-controls="form-semana">+ Nueva semana</button>
+        </div>
+
+        <form id="form-semana" class="tarjeta formulario" novalidate hidden>
+          <h3>Nueva semana</h3>
+          <div class="rejilla-2">
+            <div class="campo">
+              <label for="sem-inicio">Empieza el</label>
+              <input type="date" id="sem-inicio" required aria-describedby="sem-inicio-error">
+              <p id="sem-inicio-error" class="error-campo"></p>
+            </div>
+            <div class="campo">
+              <label for="sem-fin">Termina el</label>
+              <input type="date" id="sem-fin" required aria-describedby="sem-fin-error">
+              <p id="sem-fin-error" class="error-campo"></p>
+            </div>
+            <div class="campo">
+              <label for="sem-numero">Nº de semana</label>
+              <input type="number" id="sem-numero" min="1" step="1" inputmode="numeric" required aria-describedby="sem-numero-error">
+              <p id="sem-numero-error" class="error-campo"></p>
+            </div>
+            <div class="campo">
+              <label for="sem-volumen">Volumen (km, opcional)</label>
+              <input type="text" id="sem-volumen" inputmode="decimal" placeholder="Por ejemplo: 45" aria-describedby="sem-volumen-error">
+              <p id="sem-volumen-error" class="error-campo"></p>
+            </div>
+          </div>
+          <div class="campo">
+            <label for="sem-tipo">Tipo de planificación</label>
+            <input type="text" id="sem-tipo" list="tipos-semana" required aria-describedby="sem-tipo-ayuda sem-tipo-error">
+            <datalist id="tipos-semana">
+              <option value="Semana normal"></option>
+              <option value="Semana de competición"></option>
+              <option value="Semana de descarga"></option>
+              <option value="Semana de lesionados"></option>
+            </datalist>
+            <p id="sem-tipo-ayuda" class="ayuda">Elige uno o escribe otro. Todos los atletas del grupo seguirán esta semana.</p>
+            <p id="sem-tipo-error" class="error-campo"></p>
+          </div>
+          <div class="botones">
+            <button type="submit" class="boton">Guardar semana</button>
+            <button type="button" id="cancelar-semana" class="boton secundario">Cancelar</button>
+          </div>
+        </form>
+
+        <div id="lista-semanas" class="lista-semanas" aria-live="polite"><p class="muted">Cargando…</p></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 3. Nueva sesión con sus tareas -->
+  <dialog id="dialogo-sesion" aria-labelledby="titulo-sesion">
+    <form id="form-sesion" class="formulario" novalidate>
+      <h2 id="titulo-sesion">Nueva sesión</h2>
+      <p id="sesion-semana" class="muted sin-margen"></p>
+      <div class="rejilla-2">
+        <div class="campo campo-ancho">
+          <label for="ses-nombre">Nombre de la sesión</label>
+          <input type="text" id="ses-nombre" required placeholder="Por ejemplo: Series 6 × 400" aria-describedby="ses-nombre-error">
+          <p id="ses-nombre-error" class="error-campo"></p>
+        </div>
+        <div class="campo">
+          <label for="ses-fecha">Día</label>
+          <input type="date" id="ses-fecha" required aria-describedby="ses-fecha-error">
+          <p id="ses-fecha-error" class="error-campo"></p>
+        </div>
+        <div class="campo">
+          <label for="ses-hora">Hora (opcional)</label>
+          <input type="time" id="ses-hora">
+        </div>
+        <div class="campo">
+          <label for="ses-tipo">Tipo de sesión (opcional)</label>
+          <input type="text" id="ses-tipo" list="tipos-sesion" placeholder="series, rodaje, gym…">
+          <datalist id="tipos-sesion">
+            <option value="rodaje"></option><option value="series"></option><option value="gym"></option>
+            <option value="técnica"></option><option value="cuestas"></option><option value="competición"></option>
+          </datalist>
+        </div>
+        <div class="campo">
+          <label for="ses-volumen">Volumen (km, opcional)</label>
+          <input type="text" id="ses-volumen" inputmode="decimal" aria-describedby="ses-volumen-error">
+          <p id="ses-volumen-error" class="error-campo"></p>
+        </div>
+      </div>
+
+      <fieldset class="tareas-form">
+        <legend>Tareas</legend>
+        <p class="ayuda">Toda sesión necesita al menos una tarea. Km, duración, %VAM, %1RM y descanso son opcionales.</p>
+        <p id="tareas-error" class="error-campo" role="alert"></p>
+        <ol id="lista-tareas" class="lista-tareas"></ol>
+        <button type="button" id="anadir-tarea" class="boton secundario">+ Añadir tarea</button>
+      </fieldset>
+
+      <!-- Nuevo ejercicio (se abre desde una tarea) -->
+      <div id="caja-ejercicio" class="tarjeta caja-ejercicio" hidden>
+        <h3>Nuevo ejercicio</h3>
+        <div class="campo">
+          <label for="eje-nombre">Nombre del ejercicio</label>
+          <input type="text" id="eje-nombre" placeholder="Por ejemplo: carrera, press de banca…" aria-describedby="eje-nombre-error">
+          <p id="eje-nombre-error" class="error-campo"></p>
+        </div>
+        <div class="campo">
+          <label for="eje-video">Vídeo o demostración (enlace, opcional)</label>
+          <input type="text" id="eje-video" inputmode="url" placeholder="https://…">
+        </div>
+        <div class="botones">
+          <button type="button" id="guardar-ejercicio" class="boton">Añadir ejercicio</button>
+          <button type="button" id="cancelar-ejercicio" class="boton secundario">Cancelar</button>
+        </div>
+      </div>
+
+      <p id="sesion-error" class="aviso error" role="alert" hidden></p>
+      <div class="botones">
+        <button type="submit" id="guardar-sesion" class="boton">Guardar sesión</button>
+        <button type="button" id="cancelar-sesion" class="boton secundario">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Plantilla de una tarea (se copia con JavaScript) -->
+  <template id="plantilla-tarea">
+    <li class="tarea-form">
+      <div class="fila-titulo">
+        <h3 class="tarea-titulo">Tarea</h3>
+        <button type="button" class="boton secundario pequeno quitar-tarea">Quitar</button>
+      </div>
+      <div class="rejilla-2">
+        <div class="campo">
+          <label data-para="ejercicio">Ejercicio</label>
+          <div class="con-boton">
+            <select data-campo="ejercicio" required></select>
+            <button type="button" class="boton secundario pequeno nuevo-ejercicio">Nuevo</button>
+          </div>
+          <p class="error-campo" data-error="ejercicio"></p>
+        </div>
+        <div class="campo">
+          <label data-para="nombre">Nombre de la tarea</label>
+          <input type="text" data-campo="nombre" placeholder="Si lo dejas vacío, el del ejercicio">
+        </div>
+        <div class="campo">
+          <label data-para="parte">Parte de la sesión</label>
+          <select data-campo="parte">
+            <option value="">—</option>
+            <option value="calentamiento">Calentamiento</option>
+            <option value="parte principal">Parte principal</option>
+            <option value="descalentamiento">Descalentamiento</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label data-para="repeticiones">Repeticiones</label>
+          <input type="number" data-campo="repeticiones" min="1" step="1" inputmode="numeric">
+          <p class="error-campo" data-error="repeticiones"></p>
+        </div>
+      </div>
+      <details class="parametros">
+        <summary>Parámetros: km, duración, intensidad y descanso</summary>
+        <div class="rejilla-3">
+          <div class="campo"><label data-para="km">Km</label>
+            <input type="text" data-campo="km" inputmode="decimal" placeholder="0,4"><p class="error-campo" data-error="km"></p></div>
+          <div class="campo"><label data-para="duracion">Duración</label>
+            <input type="text" data-campo="duracion" placeholder="mm:ss"><p class="error-campo" data-error="duracion"></p></div>
+          <div class="campo"><label data-para="vam">% VAM</label>
+            <input type="text" data-campo="vam" inputmode="decimal" placeholder="105"><p class="error-campo" data-error="vam"></p></div>
+          <div class="campo"><label data-para="rm">% 1RM</label>
+            <input type="text" data-campo="rm" inputmode="decimal" placeholder="75"><p class="error-campo" data-error="rm"></p></div>
+          <div class="campo"><label data-para="descanso">Descanso</label>
+            <input type="text" data-campo="descanso" placeholder="mm:ss"><p class="error-campo" data-error="descanso"></p></div>
+        </div>
+      </details>
+    </li>
+  </template>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/panel.js"></script>
+  <script src="js/planificar.js"></script>
+</body>
+</html>

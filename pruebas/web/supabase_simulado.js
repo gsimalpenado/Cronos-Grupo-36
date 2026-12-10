@@ -1,6 +1,9 @@
 // Supabase simulado para las pruebas. Guarda cada llamada en window.__llamadas.
 (function () {
-  const hoy = (() => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })();
+  const txt = (d) => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const hoy = txt(new Date());
+  const lunes = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return txt(d); })();
+  const domingo = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 6); return txt(d); })();
   const CUENTAS = {
     "atleta@x.es":     { pass: "bienbien1", id: "u-atleta", perfil: { nombre_apellidos: "Lucía Atleta", estado: "activo", dni: "11111111H" }, roles: ["atleta"] },
     "entrena@x.es":    { pass: "bienbien1", id: "u-ent", perfil: { nombre_apellidos: "Marta Entrenadora", estado: "activo", dni: "22222222J" }, roles: ["entrenador"],
@@ -14,11 +17,14 @@
   const CODIGOS = { ATL123: { rol: "atleta", nombre_grupo: "Medio fondo" }, ENT999: { rol: "entrenador", nombre_grupo: null } };
   const DATOS = {
     sesiones: [
-      { id_sesion: "s1", nombre_sesion: "Series 6x400", fecha: hoy, hora: "23:58:00", tipo_sesion: "series", volumen_km: 6, nombre_grupo: "Medio fondo",
+      { id_sesion: "s1", nombre_sesion: "Series 6x400", fecha: hoy, hora: "23:58:00", tipo_sesion: "series", volumen_km: 6, nombre_grupo: "Medio fondo", fecha_inicio: lunes, tipo_planificacion: "Semana normal",
         tareas: [{ nombre_tarea: "Calentamiento", ejercicios: { nombre_ejercicio: "carrera continua" }, parte_sesion: "calentamiento", repeticiones: null, tareas_km: { km: 2 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 70 }, tareas_1rm: null, tareas_descansos: null },
                  { nombre_tarea: "400 m", ejercicios: { nombre_ejercicio: "carrera" }, parte_sesion: "parte principal", repeticiones: 6, tareas_km: { km: 0.4 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 105 }, tareas_1rm: null, tareas_descansos: { duracion_descanso: "00:01:30" } }] },
     ],
-    grupos_entrenamiento: [{ nombre_grupo: "Medio fondo", especialidad: "800-1500" }],
+    grupos_entrenamiento: [{ nombre_grupo: "Medio fondo", especialidad: "800-1500" }, { nombre_grupo: "Fondo", especialidad: null }],
+    semanas: [{ fecha_inicio: lunes, tipo_planificacion: "Semana normal", nombre_grupo: "Medio fondo", volumen_km: 40, numero_semana: 3, fecha_fin: domingo },
+              { fecha_inicio: "2026-01-05", tipo_planificacion: "Semana normal", nombre_grupo: "Medio fondo", volumen_km: 30, numero_semana: 1, fecha_fin: "2026-01-11" }],
+    ejercicios: [{ id_ejercicio: "e-carrera", nombre_ejercicio: "carrera" }, { id_ejercicio: "e-sentadilla", nombre_ejercicio: "sentadilla" }],
     atletas: [{ dni_atleta: "11111111H", nombre_apellidos: "Lucía Atleta", fecha_nacimiento: "2008-03-01", sexo: "femenino", categoria_deportiva: "sub18", nombre_grupo: "Medio fondo" },
               { dni_atleta: "77777777B", nombre_apellidos: "Hugo Corredor", fecha_nacimiento: null, sexo: "masculino", categoria_deportiva: null, nombre_grupo: "Medio fondo" }],
   };
@@ -31,6 +37,8 @@
     const filtros = {}; let modo = "select", filas = null;
     const sesion = guardada(); const c = sesion && Object.values(CUENTAS).find((x) => x.id === sesion.user.id);
     const resolver = () => {
+      if (modo === "insert" && tabla === "ejercicios") return { data: { id_ejercicio: "e-nuevo", nombre_ejercicio: filas.nombre_ejercicio }, error: null };
+      if (modo === "insert" && tabla === "semanas" && window.__semanaRepetida) return { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } };
       if (modo === "insert") return { data: { codigo: "NUEVO12345", caduca_en: new Date(Date.now() + 30*864e5).toISOString() }, error: null };
       if (tabla === "perfiles") return { data: c ? c.perfil : null, error: null };
       if (tabla === "roles_usuario") return { data: (c ? c.roles : []).map((rol) => ({ rol })), error: null };
@@ -57,6 +65,7 @@
       anotar("rpc:" + f, args);
       if (f === "existe_entrenador") return { data: (args.p_email || "").toLowerCase() === "entrena@x.es", error: null };
       if (f === "aprobar_solicitud" || f === "rechazar_solicitud") { window.__resueltas = true; return { data: null, error: null }; }
+      if (f === "crear_sesion") return { data: "s-nueva", error: null };
       return { data: CODIGOS[(args.p_codigo || "").toUpperCase()] || null, error: null };
     },
     auth: {
