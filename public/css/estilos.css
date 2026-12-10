@@ -273,7 +273,6 @@ dialog#dialogo-sesion::backdrop { background: rgba(22, 19, 31, .55); }
 @media (min-width: 40rem) {
   .rejilla-2 { grid-template-columns: 1fr 1fr; }
   .rejilla-3 { grid-template-columns: repeat(3, 1fr); }
-  .rejilla-tarea { grid-template-columns: 2fr 1fr; }
   .campo-ancho { grid-column: 1 / -1; }
   .botones { grid-template-columns: auto auto; justify-content: start; }
   .botones .boton { width: auto; }

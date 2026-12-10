@@ -123,16 +123,12 @@
           </div>
           <p class="error-campo" data-error="ejercicio"></p>
         </div>
-        <div class="campo">
-          <label data-para="repeticiones">Repeticiones</label>
-          <input type="number" data-campo="repeticiones" min="1" step="1" inputmode="numeric">
-          <p class="error-campo" data-error="repeticiones"></p>
-        </div>
       </div>
       <!-- Selección de parámetros: se marca qué datos lleva la tarea y solo salen esos campos -->
       <fieldset class="elegir-parametros">
         <legend>¿Qué datos lleva?</legend>
         <div class="chips-parametros">
+          <button type="button" class="chip-param" data-mostrar="repeticiones" aria-pressed="false">Repeticiones</button>
           <button type="button" class="chip-param" data-mostrar="km" aria-pressed="false">Km</button>
           <button type="button" class="chip-param" data-mostrar="duracion" aria-pressed="false">Duración</button>
           <button type="button" class="chip-param" data-mostrar="vam" aria-pressed="false">% VAM</button>
@@ -141,6 +137,8 @@
         </div>
       </fieldset>
       <div class="rejilla-3 parametros-elegidos">
+        <div class="campo" data-param="repeticiones" hidden><label data-para="repeticiones">Repeticiones</label>
+          <input type="number" data-campo="repeticiones" min="1" step="1" inputmode="numeric" placeholder="6"><p class="error-campo" data-error="repeticiones"></p></div>
         <div class="campo" data-param="km" hidden><label data-para="km">Km</label>
           <input type="text" data-campo="km" inputmode="decimal" placeholder="0,4"><p class="error-campo" data-error="km"></p></div>
         <div class="campo" data-param="duracion" hidden><label data-para="duracion">Duración</label>
