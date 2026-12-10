@@ -10,7 +10,7 @@ Issue principal: #21.
 | 1 | Saludo y estado | «Hola, Marta» y una etiqueta: *Sesión en curso*, *Próxima hoy a las 18:00*, *Sin más sesiones hoy* o *Día libre*. Si hay solicitudes de atletas, otra etiqueta que lleva a ellas | `pintarSaludo` en `js/inicio-entrenador.js` | #22 |
 | 2 | Próxima sesión | Cuándo («Hoy · 18:00»), nombre, grupo, tipo y nº de tareas. «Ver sesión» despliega las tareas. Sin grupos: «Crear mi primer grupo» | `pintarProxima` | #23 |
 | 3 | Resumen | Atletas en sus grupos y sesiones de hoy | `pintarResumen` | #24 |
-| 4 | Accesos rápidos | «Programar sesión» (desactivado hasta que exista la pantalla de planificar, #27) y «Ver mis atletas» (`mis-atletas.html`) | HTML de `entrenador.html` | #25 |
+| 4 | Accesos rápidos | «Programar sesión» (`planificar.html`, #27) y «Ver mis atletas» (`mis-atletas.html`) | HTML de `entrenador.html` | #25 |
 
 Debajo sigue lo de antes: solicitudes, «Mis grupos» con sus códigos y «Crear un grupo».
 
@@ -31,7 +31,6 @@ entrenador reciba solo sus grupos, sus atletas y sus sesiones.
 
 ## Fuera de esta pantalla (de momento)
 
-- **Programar sesión:** necesita la pantalla de planificar y la migración 009 (#27).
 - **Pasar lista:** la base de datos no guarda la asistencia; decidir si se añade (#28).
 
 ## Pruebas

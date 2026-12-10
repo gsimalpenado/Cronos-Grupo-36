@@ -44,6 +44,7 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 | `atleta.html` | Panel del atleta: «Mi entrenamiento de hoy» |
 | `entrenador.html` + `js/inicio-entrenador.js` | Inicio del entrenador o admin: saludo y estado del día, próxima sesión, resumen, accesos rápidos; debajo, solicitudes, «Mis grupos» y códigos de invitación (`docs/inicio-entrenador.md`) |
 | `mis-atletas.html` | Lista de los atletas del entrenador, por grupo (solo lectura) |
+| `planificar.html` + `js/planificar.js` | Planificación: semanas de cada grupo y sesiones con sus tareas (`docs/planificar.md`) |
 | `nueva-contrasena.html`, `privacidad.html`, `404.html` | Páginas auxiliares |
 | `config.js` | Configuración de la app (nombre, logo, contacto, Supabase, versión de textos legales) |
 | `css/marca.css` | Colores de la app. `css/estilos.css`: estilos comunes, primero móvil |
