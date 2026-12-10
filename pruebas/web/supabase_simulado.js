@@ -22,7 +22,7 @@
                  { nombre_tarea: "400 m", ejercicios: { nombre_ejercicio: "carrera" }, parte_sesion: "parte principal", repeticiones: 6, tareas_km: { km: 0.4 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 105 }, tareas_1rm: null, tareas_descansos: { duracion_descanso: "00:01:30" } }] },
     ],
     grupos_entrenamiento: [{ nombre_grupo: "Medio fondo", especialidad: "800-1500" }, { nombre_grupo: "Fondo", especialidad: null }],
-    semanas: [{ fecha_inicio: lunes, tipo_planificacion: "Semana normal", nombre_grupo: "Medio fondo", volumen_km: 40, numero_semana: 3, fecha_fin: domingo },
+    semanas: [{ fecha_inicio: lunes, tipo_planificacion: "Semana normal", nombre_grupo: "Medio fondo", volumen_km: 40, numero_semana: 2, fecha_fin: domingo },
               { fecha_inicio: "2026-01-05", tipo_planificacion: "Semana normal", nombre_grupo: "Medio fondo", volumen_km: 30, numero_semana: 1, fecha_fin: "2026-01-11" }],
     ejercicios: [{ id_ejercicio: "e-carrera", nombre_ejercicio: "carrera" }, { id_ejercicio: "e-sentadilla", nombre_ejercicio: "sentadilla" }],
     atletas: [{ dni_atleta: "11111111H", nombre_apellidos: "Lucía Atleta", fecha_nacimiento: "2008-03-01", sexo: "femenino", categoria_deportiva: "sub18", nombre_grupo: "Medio fondo" },

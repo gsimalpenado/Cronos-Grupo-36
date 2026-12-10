@@ -1,19 +1,21 @@
 // =====================================================================
-// PLANIFICACIÓN (planificar.html) · issue #27
-// El entrenador elige un grupo, crea sus SEMANAS y, dentro de cada una,
-// SESIONES con sus TAREAS. Sigue el diagrama: Grupo → Semana → Sesión → Tarea.
+// PLANIFICACIÓN (planificar.html) · issues #27 y #32
+// Calendario semanal: el entrenador elige un grupo, se mueve por las
+// semanas (lunes a domingo) y pulsa «+» en un día para añadir una SESIÓN
+// con sus TAREAS. Sigue el diagrama: Grupo → Semana → Sesión → Tarea.
 //
-//   · Semana: se guarda directamente en la tabla "semanas" y todos los
-//     atletas del grupo la siguen ("atletas_semanas", rombo Sigue).
+//   · Semana: se crea SOLA al guardar la primera sesión de esas fechas
+//     (lunes a domingo, «Semana normal») y todos los atletas del grupo
+//     la siguen ("atletas_semanas", rombo Sigue).
 //   · Sesión: SIEMPRE con la función crear_sesion (migración 009), que
-//     guarda la sesión y sus tareas juntas (una sesión no puede quedarse
-//     sin tareas, regla de la 007).
+//     guarda la sesión y sus tareas juntas (regla de la 007).
 //   · Ejercicio nuevo: se crea desde la propia tarea («Nuevo»).
 //
 // Datos ajenos siempre con textContent (función el), nunca con innerHTML.
 // =====================================================================
 (function () {
   const { db, $, el, abrirPanel, avisoGeneral, hoyTexto } = window.Cronos;
+  const TIPO_POR_DEFECTO = "Semana normal";
 
   // ---------------------------------------------------------------
   // Ayudantes "puros" (sin pantalla): se prueban solos en las pruebas
@@ -34,10 +36,10 @@
     const t = String(texto ?? "").trim().replace(",", ".");
     if (t === "") return null;
     let h = 0, m = 0, s = 0;
-    if (/^\d+(\.\d+)?$/.test(t)) {                // solo minutos
+    if (/^\d+(\.\d+)?$/.test(t)) {                   // solo minutos
       const total = Math.round(Number(t) * 60);
       h = Math.floor(total / 3600); m = Math.floor((total % 3600) / 60); s = total % 60;
-    } else if (/^\d{1,3}:\d{1,2}$/.test(t)) {      // mm:ss
+    } else if (/^\d{1,3}:\d{1,2}$/.test(t)) {         // mm:ss
       [m, s] = t.split(":").map(Number);
       if (s > 59) return undefined;
       h = Math.floor(m / 60); m = m % 60;
@@ -55,32 +57,29 @@
   function sumarDias(texto, n) { const f = aFecha(texto); f.setDate(f.getDate() + n); return aTexto(f); }
   function lunesDe(texto) { const f = aFecha(texto); f.setDate(f.getDate() - ((f.getDay() + 6) % 7)); return aTexto(f); }
 
-  // Valores que se proponen al crear una semana: la siguiente a la última del grupo
-  function semanaPorDefecto(semanasGrupo, hoy) {
-    if (!semanasGrupo.length) {
-      const inicio = lunesDe(hoy);
-      return { fecha_inicio: inicio, fecha_fin: sumarDias(inicio, 6), numero_semana: 1, tipo_planificacion: "Semana normal" };
-    }
-    const ultimaFin = semanasGrupo.map((s) => s.fecha_fin).sort().pop();
-    const inicio = sumarDias(ultimaFin, 1);
-    const n = Math.max(...semanasGrupo.map((s) => s.numero_semana || 0)) + 1;
-    return { fecha_inicio: inicio, fecha_fin: sumarDias(inicio, 6), numero_semana: n, tipo_planificacion: "Semana normal" };
+  // Nº de una semana nueva: las que tiene el grupo antes de ella + 1
+  function numeroNuevaSemana(semanasGrupo, lunes) {
+    return semanasGrupo.filter((s) => s.fecha_inicio < lunes).length + 1;
   }
 
-  // "14 – 20 dic" (o "29 dic – 4 ene")
-  function rango(semana) {
-    const f1 = aFecha(semana.fecha_inicio), f2 = aFecha(semana.fecha_fin);
+  // Km de una sesión = suma de (km × repeticiones) de sus tareas; null si ninguna tiene km
+  function kmSesion(tareas) {
+    const conKm = tareas.filter((t) => t.km != null);
+    if (!conKm.length) return null;
+    return Math.round(conKm.reduce((s, t) => s + t.km * (t.repeticiones || 1), 0) * 1000) / 1000;
+  }
+
+  // "7 – 13 dic" (o "29 dic – 4 ene")
+  function rango(inicio, fin) {
+    const f1 = aFecha(inicio), f2 = aFecha(fin);
     const mes = (f) => f.toLocaleDateString("es-ES", { month: "short" }).replace(".", "");
     return f1.getMonth() === f2.getMonth()
       ? f1.getDate() + " – " + f2.getDate() + " " + mes(f2)
       : f1.getDate() + " " + mes(f1) + " – " + f2.getDate() + " " + mes(f2);
   }
 
-  // "lun 14 · 18:00"
-  function diaCorto(sesion) {
-    const d = aFecha(sesion.fecha).toLocaleDateString("es-ES", { weekday: "short", day: "numeric" }).replace(".", "");
-    return sesion.hora ? d + " · " + sesion.hora.slice(0, 5) : d;
-  }
+  // "lunes 7"
+  const nombreDia = (fecha) => aFecha(fecha).toLocaleDateString("es-ES", { weekday: "long", day: "numeric" });
 
   // Error de Supabase → frase en español para el entrenador
   function mensajeError(error) {
@@ -92,10 +91,13 @@
     return "No se ha podido guardar: " + m;
   }
 
+  const formatoKm = (n) => Number(n).toLocaleString("es-ES", { maximumFractionDigits: 2 });
+
   // ---------------------------------------------------------------
   // Estado de la pantalla
   // ---------------------------------------------------------------
-  const estado = { cuenta: null, grupos: [], semanas: [], sesiones: [], ejercicios: [], atletas: [], grupo: null, semanaDestino: null, tareaDestino: null };
+  const estado = { cuenta: null, grupos: [], semanas: [], sesiones: [], ejercicios: [], atletas: [],
+                   grupo: null, lunes: lunesDe(hoyTexto()), dia: null, tareaDestino: null };
   let contadorTareas = 0;
 
   function mostrarOk(texto) {
@@ -104,10 +106,16 @@
     clearTimeout(mostrarOk.t); mostrarOk.t = setTimeout(() => { p.hidden = true; }, 6000);
   }
 
-  // Error debajo de un campo (con aria-invalid y aria-describedby ya puestos)
+  // Error debajo de un campo (con aria-invalid; aria-describedby ya está puesto)
   function errorCampo(input, cajaError, texto) {
     cajaError.textContent = texto || "";
     if (texto) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
+  }
+
+  // Semanas del grupo que tocan la semana del calendario (puede haber varias: normal, lesionados…)
+  function semanasVisibles() {
+    const domingo = sumarDias(estado.lunes, 6);
+    return estado.semanas.filter((s) => s.nombre_grupo === estado.grupo && s.fecha_inicio <= domingo && s.fecha_fin >= estado.lunes);
   }
 
   // ---------------------------------------------------------------
@@ -134,7 +142,7 @@
   }
 
   // ---------------------------------------------------------------
-  // Pintar: pestañas de grupos y lista de semanas
+  // Pintar: pestañas de grupos y calendario de la semana
   // ---------------------------------------------------------------
   function pintar() {
     const hayGrupos = estado.grupos.length > 0;
@@ -149,163 +157,99 @@
       b.type = "button";
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", String(g.nombre_grupo === estado.grupo));
-      b.addEventListener("click", () => { estado.grupo = g.nombre_grupo; cerrarFormSemana(); pintar(); });
+      b.addEventListener("click", () => { estado.grupo = g.nombre_grupo; pintar(); });
       pestanas.append(b);
     }
-    $("titulo-semanas").textContent = "Semanas de " + estado.grupo;
-    pintarSemanas();
+    pintarSemana();
   }
 
-  function pintarSemanas() {
+  function pintarSemana() {
     const hoy = hoyTexto();
-    const caja = $("lista-semanas");
-    caja.replaceChildren();
-    const delGrupo = estado.semanas.filter((s) => s.nombre_grupo === estado.grupo);
-    if (!delGrupo.length) {
-      caja.append(el("p", "Este grupo aún no tiene semanas. Crea la primera con «+ Nueva semana».", "muted"));
-      return;
-    }
-    const vigentes = delGrupo.filter((s) => s.fecha_fin >= hoy).sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio));
-    const pasadas = delGrupo.filter((s) => s.fecha_fin < hoy).sort((a, b) => b.fecha_inicio.localeCompare(a.fecha_inicio));
-    for (const s of vigentes) caja.append(tarjetaSemana(s, hoy));
-    if (!vigentes.length) caja.append(el("p", "No hay semanas actuales ni futuras. Crea la siguiente con «+ Nueva semana».", "muted"));
-    if (pasadas.length) {
-      const d = el("details", null, "semanas-pasadas");
-      d.append(el("summary", "Semanas pasadas (" + pasadas.length + ")"));
-      for (const s of pasadas) d.append(tarjetaSemana(s, hoy));
-      caja.append(d);
-    }
-  }
+    const lunes = estado.lunes, domingo = sumarDias(lunes, 6);
+    const semanas = semanasVisibles();
+    const sesiones = estado.sesiones.filter((x) => x.nombre_grupo === estado.grupo && x.fecha >= lunes && x.fecha <= domingo);
 
-  function tarjetaSemana(semana, hoy) {
-    const sesiones = estado.sesiones.filter((x) => x.nombre_grupo === semana.nombre_grupo &&
-      x.fecha_inicio === semana.fecha_inicio && x.tipo_planificacion === semana.tipo_planificacion);
-    const actual = semana.fecha_inicio <= hoy && hoy <= semana.fecha_fin;
-
-    const t = el("article", null, "tarjeta semana" + (actual ? " semana-actual" : ""));
-    t.append(el("h3", "Semana " + semana.numero_semana + " · " + rango(semana)));
-    const chips = el("p", null, "chips");
-    chips.append(el("span", semana.tipo_planificacion, "chip" + (/lesionad/i.test(semana.tipo_planificacion) ? " chip-aviso" : " chip-hoy")));
-    if (actual) chips.append(el("span", "Esta semana", "chip chip-en-curso"));
-    t.append(chips);
-
+    // Cabecera: «Semana 3 · 7 – 13 dic» y su resumen
+    const principal = semanas.find((s) => s.tipo_planificacion === TIPO_POR_DEFECTO) || semanas[0];
+    $("titulo-semana").textContent = (principal ? "Semana " + principal.numero_semana + " · " : "") + rango(lunes, domingo);
     const km = sesiones.reduce((suma, x) => suma + Number(x.volumen_km || 0), 0);
-    const kmTexto = semana.volumen_km != null ? formatoKm(km) + " de " + formatoKm(semana.volumen_km) + " km planificados" : formatoKm(km) + " km planificados";
-    t.append(el("p", kmTexto + " · " + sesiones.length + (sesiones.length === 1 ? " sesión" : " sesiones"), "muted"));
+    const partes = [];
+    if (semanas.length) partes.push(semanas.map((s) => s.tipo_planificacion).join(" / "));
+    else partes.push("Sin planificar todavía");
+    partes.push(sesiones.length + (sesiones.length === 1 ? " sesión" : " sesiones"));
+    if (km) partes.push(formatoKm(km) + (principal && principal.volumen_km != null ? " de " + formatoKm(principal.volumen_km) : "") + " km");
+    $("resumen-semana").textContent = partes.join(" · ");
+    $("ir-hoy").hidden = lunes === lunesDe(hoy);
 
-    if (!sesiones.length) t.append(el("p", "Sin sesiones todavía.", "muted"));
-    else {
-      const ul = el("ul", null, "sesiones-semana");
-      for (const x of sesiones) {
-        const li = el("li");
-        const det = el("details");
-        const sum = el("summary");
-        sum.append(el("span", diaCorto(x), "sesion-dia"));
-        sum.append(el("strong", x.nombre_sesion));
-        const n = (x.tareas || []).length;
-        sum.append(el("span", [n + (n === 1 ? " tarea" : " tareas"), x.tipo_sesion, x.volumen_km != null ? formatoKm(x.volumen_km) + " km" : null].filter(Boolean).join(" · "), "muted"));
-        det.append(sum);
-        const ol = el("ol", null, "tareas");
-        for (const ta of x.tareas || []) {
-          const ej = ta.ejercicios ? ta.ejercicios.nombre_ejercicio : null;
-          ol.append(el("li", [ta.repeticiones ? ta.repeticiones + " ×" : null, ta.nombre_tarea, ej && ej !== ta.nombre_tarea ? "(" + ej + ")" : null].filter(Boolean).join(" ")));
-        }
-        det.append(ol);
-        li.append(det);
-        ul.append(li);
+    // Los 7 días
+    const caja = $("dias");
+    caja.replaceChildren();
+    for (let i = 0; i < 7; i++) {
+      const fecha = sumarDias(lunes, i);
+      const delDia = sesiones.filter((x) => x.fecha === fecha);
+      const dia = el("section", null, "dia" + (fecha === hoy ? " dia-hoy" : "") + (fecha < hoy ? " dia-pasado" : ""));
+      dia.setAttribute("aria-label", nombreDia(fecha) + (fecha === hoy ? " (hoy)" : ""));
+      const cab = el("div", null, "dia-cabecera");
+      const titulo = el("h3", null, "dia-titulo");
+      titulo.append(el("span", aFecha(fecha).toLocaleDateString("es-ES", { weekday: "short" }).replace(".", ""), "dia-semana"));
+      titulo.append(el("span", String(aFecha(fecha).getDate()), "dia-numero"));
+      cab.append(titulo);
+      if (fecha === hoy) cab.append(el("span", "Hoy", "chip chip-en-curso"));
+      const mas = el("button", "+", "boton secundario pequeno boton-mas");
+      mas.type = "button";
+      mas.setAttribute("aria-label", "Añadir sesión el " + nombreDia(fecha));
+      mas.addEventListener("click", () => abrirSesion(fecha));
+      cab.append(mas);
+      dia.append(cab);
+
+      if (delDia.length) {
+        const ul = el("ul", null, "sesiones-dia");
+        for (const x of delDia) ul.append(tarjetaSesion(x));
+        dia.append(ul);
+      } else {
+        dia.append(el("p", "Descanso", "muted sin-margen dia-vacio"));
       }
-      t.append(ul);
+      caja.append(dia);
     }
-
-    const b = el("button", "+ Sesión en esta semana", "boton secundario pequeno");
-    b.type = "button";
-    b.addEventListener("click", () => abrirSesion(semana));
-    t.append(b);
-    return t;
   }
 
-  const formatoKm = (n) => Number(n).toLocaleString("es-ES", { maximumFractionDigits: 2 });
-
-  // ---------------------------------------------------------------
-  // Nueva semana
-  // ---------------------------------------------------------------
-  function abrirFormSemana() {
-    const f = $("form-semana");
-    const def = semanaPorDefecto(estado.semanas.filter((s) => s.nombre_grupo === estado.grupo), hoyTexto());
-    $("sem-inicio").value = def.fecha_inicio;
-    $("sem-fin").value = def.fecha_fin;
-    $("sem-numero").value = def.numero_semana;
-    $("sem-tipo").value = def.tipo_planificacion;
-    $("sem-volumen").value = "";
-    for (const id of ["sem-inicio", "sem-fin", "sem-numero", "sem-tipo", "sem-volumen"]) errorCampo($(id), $(id + "-error"), "");
-    f.hidden = false;
-    $("abrir-semana").setAttribute("aria-expanded", "true");
-    $("sem-inicio").focus();
-  }
-  function cerrarFormSemana() {
-    $("form-semana").hidden = true;
-    $("abrir-semana").setAttribute("aria-expanded", "false");
+  function tarjetaSesion(x) {
+    const li = el("li");
+    const det = el("details", null, "sesion");
+    const sum = el("summary");
+    if (x.hora) sum.append(el("span", x.hora.slice(0, 5), "sesion-hora"));
+    sum.append(el("strong", x.nombre_sesion));
+    const n = (x.tareas || []).length;
+    sum.append(el("span", [n + (n === 1 ? " tarea" : " tareas"), x.tipo_sesion, x.volumen_km != null ? formatoKm(x.volumen_km) + " km" : null].filter(Boolean).join(" · "), "muted sesion-datos"));
+    det.append(sum);
+    const ol = el("ol", null, "tareas");
+    for (const ta of x.tareas || []) {
+      const ej = ta.ejercicios ? ta.ejercicios.nombre_ejercicio : null;
+      ol.append(el("li", [ta.repeticiones ? ta.repeticiones + " ×" : null, ta.nombre_tarea, ej && ej !== ta.nombre_tarea ? "(" + ej + ")" : null].filter(Boolean).join(" ")));
+    }
+    det.append(ol);
+    li.append(det);
+    return li;
   }
 
-  async function guardarSemana(ev) {
-    ev.preventDefault();
-    const inicio = $("sem-inicio").value, fin = $("sem-fin").value;
-    const n = Number($("sem-numero").value), tipo = $("sem-tipo").value.trim(), vol = numero($("sem-volumen").value);
-    const errores = {
-      "sem-inicio": !inicio ? "Elige el día en que empieza." : "",
-      "sem-fin": !fin ? "Elige el día en que termina." : (inicio && fin < inicio ? "Tiene que terminar el mismo día o después de empezar." : ""),
-      "sem-numero": !Number.isInteger(n) || n < 1 ? "Escribe un número de semana (1, 2, 3…)." : "",
-      "sem-tipo": !tipo ? "Escribe el tipo de planificación." : "",
-      "sem-volumen": vol === undefined || (vol != null && vol < 0) ? "Escribe un número de km (por ejemplo 45 o 42,5)." : "",
-    };
-    let primero = null;
-    for (const [id, texto] of Object.entries(errores)) {
-      errorCampo($(id), $(id + "-error"), texto);
-      if (texto && !primero) primero = $(id);
-    }
-    if (primero) return primero.focus();
-
-    const boton = ev.submitter || $("form-semana").querySelector("[type=submit]");
-    boton.disabled = true;
-    const fila = { fecha_inicio: inicio, tipo_planificacion: tipo, nombre_grupo: estado.grupo, volumen_km: vol, numero_semana: n, fecha_fin: fin };
-    const { error } = await db.from("semanas").insert(fila);
-    if (error) {
-      boton.disabled = false;
-      if (error.code === "23505") {
-        errorCampo($("sem-inicio"), $("sem-inicio-error"), "Este grupo ya tiene una «" + tipo + "» que empieza ese día.");
-        return $("sem-inicio").focus();
-      }
-      return avisoGeneral(mensajeError(error));
-    }
-    // Rombo «Sigue»: todos los atletas del grupo siguen la semana nueva
-    const atletas = estado.atletas.filter((a) => a.nombre_grupo === estado.grupo);
-    if (atletas.length) {
-      const r = await db.from("atletas_semanas").insert(atletas.map((a) => ({
-        dni_atleta: a.dni_atleta, fecha_inicio: inicio, tipo_planificacion: tipo, nombre_grupo: estado.grupo })));
-      if (r.error) avisoGeneral("La semana se ha guardado, pero no se ha podido asignar a los atletas: " + r.error.message);
-    }
-    boton.disabled = false;
-    cerrarFormSemana();
-    mostrarOk("Semana " + n + " guardada.");
-    if (await cargar()) pintar();
+  function moverSemana(dias) {
+    estado.lunes = dias === 0 ? lunesDe(hoyTexto()) : sumarDias(estado.lunes, dias);
+    pintarSemana();
   }
 
   // ---------------------------------------------------------------
   // Nueva sesión (diálogo) con sus tareas
   // ---------------------------------------------------------------
-  function abrirSesion(semana) {
-    estado.semanaDestino = semana;
+  function abrirSesion(fecha) {
+    estado.dia = fecha;
     const f = $("form-sesion");
     f.reset();
-    for (const id of ["ses-nombre", "ses-fecha", "ses-volumen"]) errorCampo($(id), $(id + "-error"), "");
+    errorCampo($("ses-nombre"), $("ses-nombre-error"), "");
     $("tareas-error").textContent = "";
     $("sesion-error").hidden = true;
     $("caja-ejercicio").hidden = true;
-    $("sesion-semana").textContent = "Semana " + semana.numero_semana + " · " + rango(semana) + " · " + semana.tipo_planificacion + " · " + semana.nombre_grupo;
-    const fecha = $("ses-fecha");
-    fecha.min = semana.fecha_inicio; fecha.max = semana.fecha_fin;
-    const hoy = hoyTexto();
-    fecha.value = hoy >= semana.fecha_inicio && hoy <= semana.fecha_fin ? hoy : semana.fecha_inicio;
+    const d = nombreDia(fecha);
+    $("sesion-semana").textContent = d.charAt(0).toUpperCase() + d.slice(1) + " · " + estado.grupo;
     $("lista-tareas").replaceChildren();
     anadirTarea();
     $("dialogo-sesion").showModal();
@@ -361,9 +305,11 @@
   // Lee y comprueba una tarea. Devuelve { datos, primero } (primero = campo con error)
   function leerTarea(li) {
     const v = (n) => li.querySelector('[data-campo="' + n + '"]');
-    const marcar = (n, texto) => errorCampo(v(n), li.querySelector('[data-error="' + n + '"]'), texto);
     let primero = null;
-    const fallo = (n, texto) => { marcar(n, texto); if (texto && !primero) primero = v(n); };
+    const fallo = (n, texto) => {
+      errorCampo(v(n), li.querySelector('[data-error="' + n + '"]'), texto);
+      if (texto && !primero) primero = v(n);
+    };
 
     const idEj = v("ejercicio").value;
     fallo("ejercicio", idEj ? "" : "Elige el ejercicio (o créalo con «Nuevo»).");
@@ -373,14 +319,14 @@
     fallo("km", km === undefined || (km != null && km <= 0) ? "Escribe los km con números (por ejemplo 0,4)." : "");
     const dur = duracion(v("duracion").value);
     fallo("duracion", dur === undefined ? "Escríbela como mm:ss (por ejemplo 20:00) o en minutos." : "");
+    const desc = duracion(v("descanso").value);
+    fallo("descanso", desc === undefined ? "Escríbelo como mm:ss (por ejemplo 1:30)." : "");
     const vam = numero(v("vam").value);
     fallo("vam", vam === undefined || (vam != null && (vam <= 0 || vam > 200)) ? "Escribe un porcentaje (por ejemplo 105)." : "");
     const rm = numero(v("rm").value);
     fallo("rm", rm === undefined || (rm != null && (rm <= 0 || rm > 120)) ? "Escribe un porcentaje (por ejemplo 75)." : "");
-    const desc = duracion(v("descanso").value);
-    fallo("descanso", desc === undefined ? "Escríbelo como mm:ss (por ejemplo 1:30)." : "");
 
-    // Si hay un error en los parámetros, abrir su desplegable para que se vea
+    // Si hay un error en «Más datos», abrir el desplegable para que se vea
     if (primero && primero.closest("details")) primero.closest("details").open = true;
 
     const ejercicio = estado.ejercicios.find((e) => e.id_ejercicio === idEj);
@@ -394,15 +340,34 @@
     return { datos, primero };
   }
 
+  // Semana de ese día; si el grupo aún no tiene, se crea (y la siguen sus atletas)
+  async function semanaDelDia(fecha) {
+    const delGrupo = estado.semanas.filter((s) => s.nombre_grupo === estado.grupo && s.fecha_inicio <= fecha && s.fecha_fin >= fecha);
+    const existente = delGrupo.find((s) => s.tipo_planificacion === TIPO_POR_DEFECTO) || delGrupo[0];
+    if (existente) return { semana: existente };
+
+    const lunes = lunesDe(fecha);
+    const semana = { fecha_inicio: lunes, tipo_planificacion: TIPO_POR_DEFECTO, nombre_grupo: estado.grupo, volumen_km: null,
+                     numero_semana: numeroNuevaSemana(estado.semanas.filter((s) => s.nombre_grupo === estado.grupo), lunes), fecha_fin: sumarDias(lunes, 6) };
+    const { error } = await db.from("semanas").insert(semana);
+    if (error) return { error };
+    estado.semanas.push(semana);
+    // Rombo «Sigue»: todos los atletas del grupo siguen la semana nueva
+    const atletas = estado.atletas.filter((a) => a.nombre_grupo === estado.grupo);
+    if (atletas.length) {
+      const r = await db.from("atletas_semanas").insert(atletas.map((a) => ({
+        dni_atleta: a.dni_atleta, fecha_inicio: lunes, tipo_planificacion: TIPO_POR_DEFECTO, nombre_grupo: estado.grupo })));
+      if (r.error) avisoGeneral("La semana se ha creado, pero no se ha podido asignar a los atletas: " + r.error.message);
+    }
+    return { semana };
+  }
+
   async function guardarSesion(ev) {
     ev.preventDefault();
-    const s = estado.semanaDestino;
-    const nombre = $("ses-nombre").value.trim(), fecha = $("ses-fecha").value, vol = numero($("ses-volumen").value);
+    const nombre = $("ses-nombre").value.trim();
     let primero = null;
-    const fallo = (id, texto) => { errorCampo($(id), $(id + "-error"), texto); if (texto && !primero) primero = $(id); };
-    fallo("ses-nombre", nombre ? "" : "Escribe el nombre de la sesión.");
-    fallo("ses-fecha", !fecha ? "Elige el día." : (fecha < s.fecha_inicio || fecha > s.fecha_fin ? "Tiene que ser un día de esta semana (" + rango(s) + ")." : ""));
-    fallo("ses-volumen", vol === undefined || (vol != null && vol < 0) ? "Escribe un número de km (por ejemplo 6 o 6,5)." : "");
+    errorCampo($("ses-nombre"), $("ses-nombre-error"), nombre ? "" : "Escribe el nombre de la sesión.");
+    if (!nombre) primero = $("ses-nombre");
 
     const tareas = [...$("lista-tareas").children];
     $("tareas-error").textContent = tareas.length ? "" : "Añade al menos una tarea.";
@@ -414,21 +379,26 @@
     const boton = $("guardar-sesion");
     boton.disabled = true;
     boton.textContent = "Guardando…";
+    const caja = $("sesion-error");
+    const fin = (error) => {
+      boton.disabled = false;
+      boton.textContent = "Guardar sesión";
+      if (error) { caja.textContent = mensajeError(error); caja.hidden = false; }
+      return !error;
+    };
+
+    const { semana, error: errSemana } = await semanaDelDia(estado.dia);
+    if (errSemana) return fin(errSemana);
+    const datos = leidas.map((t) => t.datos);
     const { error } = await db.rpc("crear_sesion", {
-      p_sesion: { nombre_grupo: s.nombre_grupo, fecha_inicio: s.fecha_inicio, tipo_planificacion: s.tipo_planificacion,
-                  nombre_sesion: nombre, fecha, hora: $("ses-hora").value || null, tipo_sesion: $("ses-tipo").value.trim() || null, volumen_km: vol },
-      p_tareas: leidas.map((t) => t.datos),
+      p_sesion: { nombre_grupo: semana.nombre_grupo, fecha_inicio: semana.fecha_inicio, tipo_planificacion: semana.tipo_planificacion,
+                  nombre_sesion: nombre, fecha: estado.dia, hora: $("ses-hora").value || null,
+                  tipo_sesion: $("ses-tipo").value.trim() || null, volumen_km: kmSesion(datos) },
+      p_tareas: datos,
     });
-    boton.disabled = false;
-    boton.textContent = "Guardar sesión";
-    if (error) {
-      const caja = $("sesion-error");
-      caja.textContent = mensajeError(error);
-      caja.hidden = false;
-      return;
-    }
+    if (!fin(error)) return;
     cerrarSesion();
-    mostrarOk("Sesión «" + nombre + "» guardada con " + leidas.length + (leidas.length === 1 ? " tarea." : " tareas."));
+    mostrarOk("Sesión «" + nombre + "» guardada con " + datos.length + (datos.length === 1 ? " tarea." : " tareas."));
     if (await cargar()) pintar();
   }
 
@@ -486,10 +456,9 @@
       $("solo-entrenadores").hidden = false;
       return;
     }
-    $("abrir-semana").addEventListener("click", () => ($("form-semana").hidden ? abrirFormSemana() : cerrarFormSemana()));
-    $("cancelar-semana").addEventListener("click", () => { cerrarFormSemana(); $("abrir-semana").focus(); });
-    $("form-semana").addEventListener("submit", guardarSemana);
-    $("sem-inicio").addEventListener("change", () => { if ($("sem-inicio").value) $("sem-fin").value = sumarDias($("sem-inicio").value, 6); });
+    $("semana-anterior").addEventListener("click", () => moverSemana(-7));
+    $("semana-siguiente").addEventListener("click", () => moverSemana(7));
+    $("ir-hoy").addEventListener("click", () => moverSemana(0));
     $("form-sesion").addEventListener("submit", guardarSesion);
     $("cancelar-sesion").addEventListener("click", cerrarSesion);
     $("anadir-tarea").addEventListener("click", () => { $("tareas-error").textContent = ""; anadirTarea().querySelector("select").focus(); });
@@ -500,6 +469,6 @@
     if (await cargar()) pintar();
   }
 
-  window.Cronos.plan = { numero, duracion, sumarDias, lunesDe, semanaPorDefecto, rango, mensajeError };
+  window.Cronos.plan = { numero, duracion, sumarDias, lunesDe, numeroNuevaSemana, kmSesion, rango, mensajeError };
   iniciar();
 })();

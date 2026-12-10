@@ -142,101 +142,96 @@ with sync_playwright() as p:
     pg.screenshot(path="pruebas/web/capturas/m_inicio_entrenador_nuevo.png", full_page=True)
     ok("14l sin errores de JavaScript (entrenador nuevo)", not errs, str(errs))
 
-    # PLANIFICACIÓN (issue #27)
+    # PLANIFICACIÓN: calendario semanal (issues #27 y #32)
     pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
     pg.goto(BASE + "planificar.html"); pg.wait_for_timeout(600)
-    ok("P1 pestañas de grupos (Medio fondo elegido) y título de sus semanas",
+    hoy = pg.evaluate("Cronos.hoyTexto()"); lunes = pg.evaluate("Cronos.plan.lunesDe(Cronos.hoyTexto())")
+    ok("C1 pestañas (Medio fondo elegido), «Semana 2 · …» y su resumen",
        pg.get_attribute("#pestanas-grupos >> text=Medio fondo", "aria-selected") == "true" and pg.get_attribute("#pestanas-grupos >> text=\"Fondo\"", "aria-selected") == "false"
-       and txt(pg, "#titulo-semanas") == "Semanas de Medio fondo")
-    semana = txt(pg, "#lista-semanas")
-    ok("P2 la semana actual: nº, «Esta semana», km planificados y su sesión", "Semana 3 ·" in semana and "Esta semana" in semana
-       and "6 de 40 km planificados · 1 sesión" in semana and "Series 6x400" in semana and "Semanas pasadas (1)" in semana, semana)
+       and txt(pg, "#titulo-semana").startswith("Semana 2 · ") and txt(pg, "#resumen-semana") == "Semana normal · 1 sesión · 6 de 40 km", txt(pg, "#titulo-semana") + " | " + txt(pg, "#resumen-semana"))
+    ok("C2 calendario de 7 días; hoy resaltado con su sesión", pg.locator("#dias .dia").count() == 7 and pg.locator("#dias .dia-hoy").count() == 1
+       and "Series 6x400" in txt(pg, "#dias .dia-hoy") and "Hoy" in txt(pg, "#dias .dia-hoy") and "Descanso" in txt(pg, "#dias"))
     utiles = pg.evaluate("""() => { const P = Cronos.plan, u = (x) => x === undefined ? "X" : x;
       return [u(P.duracion("1:30")), u(P.duracion("45")), u(P.duracion("1:02:00")), u(P.duracion("1:75")), u(P.duracion("")), u(P.duracion("0:00")),
               u(P.numero("0,4")), u(P.numero("")), u(P.numero("abc")),
-              P.semanaPorDefecto([], "2026-12-10"), P.semanaPorDefecto([{ fecha_fin: "2026-12-13", numero_semana: 2 }], "2026-12-10"), P.rango({ fecha_inicio: "2026-12-28", fecha_fin: "2027-01-03" })]; }""")
-    ok("P3 ayudantes: duraciones, números con coma, semana propuesta y rango de fechas", utiles == [
-        "00:01:30", "00:45:00", "01:02:00", "X", None, "X", 0.4, None, "X",
-        {"fecha_inicio": "2026-12-07", "fecha_fin": "2026-12-13", "numero_semana": 1, "tipo_planificacion": "Semana normal"},
-        {"fecha_inicio": "2026-12-14", "fecha_fin": "2026-12-20", "numero_semana": 3, "tipo_planificacion": "Semana normal"},
-        "28 dic – 3 ene"], str(utiles))
+              P.numeroNuevaSemana([{ fecha_inicio: "2026-12-07" }], "2026-12-14"), P.numeroNuevaSemana([{ fecha_inicio: "2026-12-07" }], "2026-11-30"),
+              P.kmSesion([{ km: 0.4, repeticiones: 6 }, { km: 2, repeticiones: null }, {}]), P.kmSesion([{}]), P.rango("2026-12-28", "2027-01-03")]; }""")
+    ok("C3 ayudantes: duraciones, números con coma, nº de semana nueva, km de la sesión y fechas", utiles == [
+        "00:01:30", "00:45:00", "01:02:00", "X", None, "X", 0.4, None, "X", 2, 1, 4.4, None, "28 dic – 3 ene"], str(utiles))
+    ok("C4 «Ir a esta semana» solo sale si no estás en ella", not pg.is_visible("#ir-hoy"))
+    pg.click("#semana-siguiente"); pg.wait_for_timeout(100)
+    ok("C5 «›» lleva a la semana siguiente: sin planificar todavía", "Semana" not in txt(pg, "#titulo-semana") and txt(pg, "#resumen-semana") == "Sin planificar todavía · 0 sesiones"
+       and pg.locator("#dias .dia-hoy").count() == 0 and pg.is_visible("#ir-hoy"))
+    pg.click("#ir-hoy"); pg.wait_for_timeout(100)
+    ok("C6 «Ir a esta semana» vuelve a la actual", txt(pg, "#titulo-semana").startswith("Semana 2") and not pg.is_visible("#ir-hoy"))
 
-    # Nueva semana
-    pg.click("#abrir-semana"); pg.wait_for_timeout(100)
-    propuesta = [pg.input_value(x) for x in ("#sem-inicio", "#sem-fin", "#sem-numero", "#sem-tipo")]
-    domingo = pg.evaluate("(() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 6); return d.toISOString().slice(0,10) })()")
-    ok("P4 «+ Nueva semana» propone la siguiente (nº 4, después de la actual)", propuesta[2] == "4" and propuesta[3] == "Semana normal" and propuesta[0] > domingo[:8] and pg.evaluate("document.activeElement.id") == "sem-inicio", str(propuesta))
-    pg.fill("#sem-volumen", "abc"); pg.fill("#sem-tipo", ""); pg.click("#form-semana >> text=Guardar semana"); pg.wait_for_timeout(100)
-    ok("P5 errores debajo de cada campo (tipo vacío, km no numérico) y foco en el primero",
-       "Escribe el tipo" in txt(pg, "#sem-tipo-error") and "número de km" in txt(pg, "#sem-volumen-error")
-       and pg.get_attribute("#sem-tipo", "aria-invalid") == "true" and pg.evaluate("document.activeElement.id") == "sem-tipo" and not llamadas(pg, "insert:semanas"))
-    pg.fill("#sem-tipo", "Semana de descarga"); pg.fill("#sem-volumen", "45,5"); pg.click("#form-semana >> text=Guardar semana"); pg.wait_for_timeout(300)
-    ins = llamadas(pg, "insert:semanas"); sig = llamadas(pg, "insert:atletas_semanas")
-    ok("P6 guarda la semana y todos los atletas del grupo la siguen (rombo Sigue)",
-       len(ins) == 1 and ins[0]["numero_semana"] == 4 and ins[0]["volumen_km"] == 45.5 and ins[0]["tipo_planificacion"] == "Semana de descarga" and ins[0]["nombre_grupo"] == "Medio fondo"
-       and len(sig) == 1 and sorted(x["dni_atleta"] for x in sig[0]) == ["11111111H", "77777777B"] and "Semana 4 guardada" in txt(pg, "#aviso-ok"), str(ins) + str(sig))
-    pg.evaluate("window.__semanaRepetida = true"); pg.click("#abrir-semana"); pg.click("#form-semana >> text=Guardar semana"); pg.wait_for_timeout(200)
-    ok("P7 semana repetida → error claro debajo de la fecha", "ya tiene una «Semana normal» que empieza ese día" in txt(pg, "#sem-inicio-error"))
-    pg.evaluate("window.__semanaRepetida = false"); pg.click("#cancelar-semana")
-
-    # Nueva sesión con tareas
-    pg.click("article.semana-actual >> text=+ Sesión en esta semana"); pg.wait_for_timeout(150)
-    hoy = pg.evaluate("Cronos.hoyTexto()")
-    ok("P8 el diálogo se abre con la semana, el día de hoy y una tarea (sin poder quitarla)",
-       pg.is_visible("#dialogo-sesion") and "Semana 3" in txt(pg, "#sesion-semana") and pg.input_value("#ses-fecha") == hoy
+    # Nueva sesión hoy (la semana ya existe)
+    pg.click("#dias .dia-hoy .boton-mas"); pg.wait_for_timeout(150)
+    ok("C7 «+» abre la sesión de ese día con una tarea (sin poder quitarla)",
+       pg.is_visible("#dialogo-sesion") and txt(pg, "#sesion-semana").endswith("· Medio fondo") and txt(pg, "#sesion-semana")[0].isupper()
        and pg.locator("#lista-tareas > li").count() == 1 and pg.is_disabled("#lista-tareas .quitar-tarea") and pg.evaluate("document.activeElement.id") == "ses-nombre")
     pg.click("#guardar-sesion"); pg.wait_for_timeout(100)
-    ok("P9 sin nombre ni ejercicio → errores en español y no se guarda",
+    ok("C8 sin nombre ni ejercicio → errores en español y no se guarda",
        "nombre de la sesión" in txt(pg, "#ses-nombre-error") and "Elige el ejercicio" in pg.inner_text("#lista-tareas")
        and pg.get_attribute("#lista-tareas [data-campo=ejercicio]", "aria-invalid") == "true" and not llamadas(pg, "rpc:crear_sesion"))
-    pg.fill("#ses-nombre", "Rodaje y técnica"); pg.fill("#ses-hora", "18:30"); pg.fill("#ses-volumen", "10")
+    pg.fill("#ses-nombre", "Rodaje y técnica"); pg.fill("#ses-hora", "18:30")
     t1 = "#lista-tareas > li:nth-child(1) "
-    pg.select_option(t1 + "[data-campo=ejercicio]", "e-carrera"); pg.select_option(t1 + "[data-campo=parte]", "calentamiento")
-    pg.click(t1 + "summary"); pg.fill(t1 + "[data-campo=km]", "8"); pg.fill(t1 + "[data-campo=vam]", "70")
+    pg.select_option(t1 + "[data-campo=ejercicio]", "e-carrera")
+    pg.click(t1 + "summary"); pg.fill(t1 + "[data-campo=km]", "2"); pg.fill(t1 + "[data-campo=vam]", "70"); pg.select_option(t1 + "[data-campo=parte]", "calentamiento")
     pg.click("#anadir-tarea"); t2 = "#lista-tareas > li:nth-child(2) "
-    ok("P10 «+ Añadir tarea» añade la tarea 2 y ya se pueden quitar", "Tarea 2" in txt(pg, t2 + ".tarea-titulo") and not pg.is_disabled(t1 + ".quitar-tarea"))
+    ok("C9 «+ Añadir tarea» añade la tarea 2 y ya se pueden quitar", "Tarea 2" in txt(pg, t2 + ".tarea-titulo") and not pg.is_disabled(t1 + ".quitar-tarea"))
     pg.click(t2 + ".nuevo-ejercicio"); pg.fill("#eje-nombre", "Técnica A"); pg.click("#guardar-ejercicio"); pg.wait_for_timeout(200)
     nuevo = llamadas(pg, "insert:ejercicios")
-    ok("P11 «Nuevo» crea el ejercicio (a nombre del entrenador) y queda elegido en esa tarea",
+    ok("C10 «Nuevo» crea el ejercicio (a nombre del entrenador) y queda elegido en esa tarea",
        nuevo == [{"dni_entrenador": "22222222J", "nombre_ejercicio": "Técnica A", "video_demostracion": None}]
        and pg.input_value(t2 + "[data-campo=ejercicio]") == "e-nuevo" and pg.input_value(t1 + "[data-campo=ejercicio]") == "e-carrera" and not pg.is_visible("#caja-ejercicio"), str(nuevo))
-    pg.fill(t2 + "[data-campo=repeticiones]", "6"); pg.click(t2 + "summary"); pg.fill(t2 + "[data-campo=descanso]", "1:75"); pg.click(t2 + "summary"); pg.fill("#ses-fecha", "2020-01-01")
+    pg.fill(t2 + "[data-campo=repeticiones]", "6"); pg.click(t2 + "summary"); pg.fill(t2 + "[data-campo=km]", "0,4"); pg.fill(t2 + "[data-campo=descanso]", "1:75"); pg.click(t2 + "summary")
     pg.click("#guardar-sesion"); pg.wait_for_timeout(100)
-    ok("P12 descanso mal escrito y día fuera de la semana → errores (y se abren los parámetros)",
-       "mm:ss" in pg.inner_text(t2) and pg.evaluate("document.querySelector('#lista-tareas > li:nth-child(2) details').open") and "día de esta semana" in txt(pg, "#ses-fecha-error")
-       and not llamadas(pg, "rpc:crear_sesion"))
-    pg.fill(t2 + "[data-campo=descanso]", "1:30"); pg.fill("#ses-fecha", hoy); pg.click("#guardar-sesion"); pg.wait_for_timeout(300)
+    ok("C11 descanso mal escrito → error y se abre «Más datos»",
+       "mm:ss" in pg.inner_text(t2) and pg.evaluate("document.querySelector('#lista-tareas > li:nth-child(2) details').open") and not llamadas(pg, "rpc:crear_sesion"))
+    pg.fill(t2 + "[data-campo=descanso]", "1:30"); pg.click("#guardar-sesion"); pg.wait_for_timeout(300)
     r = llamadas(pg, "rpc:crear_sesion")
-    lunes = pg.evaluate("Cronos.plan.lunesDe(Cronos.hoyTexto())")
     esperado = {"p_sesion": {"nombre_grupo": "Medio fondo", "fecha_inicio": lunes, "tipo_planificacion": "Semana normal", "nombre_sesion": "Rodaje y técnica",
-                             "fecha": hoy, "hora": "18:30", "tipo_sesion": None, "volumen_km": 10},
-                "p_tareas": [{"nombre_tarea": "carrera", "id_ejercicio": "e-carrera", "parte_sesion": "calentamiento", "repeticiones": None, "km": 8, "porcentaje_vam": 70},
-                             {"nombre_tarea": "Técnica A", "id_ejercicio": "e-nuevo", "parte_sesion": None, "repeticiones": 6, "duracion_descanso": "00:01:30"}]}
-    ok("P13 guarda la sesión con sus 2 tareas de una vez (crear_sesion, migración 009)", r == [esperado], str(r))
-    ok("P14 se cierra el diálogo y avisa", not pg.is_visible("#dialogo-sesion") and "«Rodaje y técnica» guardada con 2 tareas" in txt(pg, "#aviso-ok"))
+                             "fecha": hoy, "hora": "18:30", "tipo_sesion": None, "volumen_km": 4.4},
+                "p_tareas": [{"nombre_tarea": "carrera", "id_ejercicio": "e-carrera", "parte_sesion": "calentamiento", "repeticiones": None, "km": 2, "porcentaje_vam": 70},
+                             {"nombre_tarea": "Técnica A", "id_ejercicio": "e-nuevo", "parte_sesion": None, "repeticiones": 6, "km": 0.4, "duracion_descanso": "00:01:30"}]}
+    ok("C12 guarda la sesión con sus tareas de una vez (crear_sesion) y km = 2 + 6 × 0,4", r == [esperado] and not llamadas(pg, "insert:semanas"), str(r))
+    ok("C13 se cierra el diálogo y avisa", not pg.is_visible("#dialogo-sesion") and "«Rodaje y técnica» guardada con 2 tareas" in txt(pg, "#aviso-ok"))
+
+    # Semana siguiente: la semana se crea sola al guardar la primera sesión
+    pg.click("#semana-siguiente"); pg.click("#dias .dia:nth-child(3) .boton-mas"); pg.wait_for_timeout(150)
+    pg.fill("#ses-nombre", "Rodaje"); pg.select_option("#lista-tareas [data-campo=ejercicio]", "e-carrera"); pg.click("#guardar-sesion"); pg.wait_for_timeout(300)
+    sem = llamadas(pg, "insert:semanas"); sig = llamadas(pg, "insert:atletas_semanas"); r = llamadas(pg, "rpc:crear_sesion")
+    lunes2 = pg.evaluate("Cronos.plan.sumarDias(Cronos.plan.lunesDe(Cronos.hoyTexto()), 7)")
+    ok("C14 primera sesión de una semana nueva → la semana se crea sola (nº 3, lunes a domingo) y la siguen los atletas",
+       sem == [{"fecha_inicio": lunes2, "tipo_planificacion": "Semana normal", "nombre_grupo": "Medio fondo", "volumen_km": None, "numero_semana": 3,
+                "fecha_fin": pg.evaluate("Cronos.plan.sumarDias('%s', 6)" % lunes2)}]
+       and len(sig) == 1 and sorted(x["dni_atleta"] for x in sig[0]) == ["11111111H", "77777777B"]
+       and len(r) == 2 and r[1]["p_sesion"]["fecha"] == pg.evaluate("Cronos.plan.sumarDias('%s', 2)" % lunes2) and r[1]["p_sesion"]["fecha_inicio"] == lunes2, str(sem) + str(r[-1:]))
+    pg.click("#ir-hoy"); pg.wait_for_timeout(100)
     pequenos = pg.evaluate("""[...document.querySelectorAll('main button, main a.boton, main summary')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.textContent.trim())""")
     ancho = pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    ok("P15 en el móvil: botones de al menos 44 px y nada se sale de la pantalla", not pequenos and ancho, str(pequenos))
+    ok("C15 en el móvil: botones de al menos 44 px y nada se sale de la pantalla", not pequenos and ancho, str(pequenos))
     pg.screenshot(path="pruebas/web/capturas/m_planificar.png", full_page=True)
-    pg.click("#lista-semanas article.semana-actual >> text=+ Sesión en esta semana"); pg.wait_for_timeout(150)
+    pg.click("#dias .dia-hoy .boton-mas"); pg.wait_for_timeout(150)
     pg.click("#anadir-tarea"); pg.click("#lista-tareas > li:nth-child(2) summary")
     pequenos = pg.evaluate("""[...document.querySelectorAll('#dialogo-sesion button, #dialogo-sesion summary, #dialogo-sesion input, #dialogo-sesion select')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.id || e.textContent.trim())""")
-    ok("P16 diálogo de sesión en el móvil: todo pulsable con el dedo", not pequenos, str(pequenos))
+    ok("C16 diálogo de sesión en el móvil: todo pulsable con el dedo", not pequenos, str(pequenos))
     pg.screenshot(path="pruebas/web/capturas/m_planificar_sesion.png", full_page=True)
     pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
     pg.click("#pestanas-grupos >> text=\"Fondo\""); pg.wait_for_timeout(100)
-    ok("P17 cambiar de grupo: «Fondo» aún no tiene semanas", txt(pg, "#titulo-semanas") == "Semanas de Fondo" and "aún no tiene semanas" in txt(pg, "#lista-semanas"))
-    ok("P18 sin errores de JavaScript (planificar)", not errs, str(errs))
+    ok("C17 cambiar de grupo: «Fondo» sin planificar", txt(pg, "#resumen-semana").startswith("Sin planificar todavía") and "Series 6x400" not in txt(pg, "#dias"))
+    ok("C18 sin errores de JavaScript (planificar)", not errs, str(errs))
 
     pg, errs = nueva(b, movil=False, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
     pg.goto(BASE + "planificar.html"); pg.wait_for_timeout(600)
+    ok("C19 en el ordenador, los 7 días en una fila", pg.evaluate("new Set([...document.querySelectorAll('#dias .dia')].map(d => Math.round(d.getBoundingClientRect().top))).size") == 1)
     pg.screenshot(path="pruebas/web/capturas/d_planificar.png", full_page=True)
-    pg.click("article.semana-actual >> text=+ Sesión en esta semana"); pg.wait_for_timeout(150)
-    pg.click("#lista-tareas > li:nth-child(1) summary"); pg.wait_for_timeout(100)
+    pg.click("#dias .dia-hoy .boton-mas"); pg.wait_for_timeout(150)
     pg.screenshot(path="pruebas/web/capturas/d_planificar_sesion.png")
     pg, errs = nueva(b, sesion={"user": {"id": "u-nuevo", "email": "nuevo@x.es"}})
     pg.goto(BASE + "planificar.html"); pg.wait_for_timeout(500)
-    ok("P19 entrenador sin grupos: le guía a crear el primero", pg.is_visible("#sin-grupos") and not pg.is_visible("#zona-plan")
+    ok("C20 entrenador sin grupos: le guía a crear el primero", pg.is_visible("#sin-grupos") and not pg.is_visible("#zona-plan")
        and pg.get_attribute("#sin-grupos a", "href") == "entrenador.html#titulo-nuevo-grupo" and not errs, str(errs))
 
     # DOBLE ROL, PENDIENTE, MENOR

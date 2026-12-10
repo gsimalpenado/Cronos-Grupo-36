@@ -208,18 +208,30 @@ a.chip { min-height: 44px; }
 }
 .pestana-grupo[aria-selected="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
 .pestana-grupo:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
-.lista-semanas { display: grid; gap: 1rem; margin-top: 1rem; }
-.semana h3 { margin-bottom: .5rem; }
-.semana-actual { border: 2px solid var(--marca); }
-.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .5rem; }
-.sesiones-semana { list-style: none; padding: 0; margin: .75rem 0; display: grid; gap: .5rem; }
-.sesiones-semana > li { border: 1px solid var(--linea); border-radius: .8rem; background: var(--fondo); }
-.sesiones-semana summary { display: grid; gap: .1rem; padding: .7rem 1rem; cursor: pointer; min-height: 44px; }
-.sesiones-semana details[open] summary { border-bottom: 1px solid var(--linea); }
-.sesiones-semana .tareas { padding: .5rem 1rem .75rem 2.2rem; margin: 0; }
-.sesion-dia { font-size: .9rem; font-weight: 700; color: var(--marca); text-transform: capitalize; }
-.semanas-pasadas > summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
-.semanas-pasadas > .tarjeta { margin-top: 1rem; opacity: .85; }
+.calendario { display: grid; gap: .75rem; }
+.nav-semana { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .75rem; }
+.nav-semana .boton { font-size: 1.5rem; line-height: 1; min-width: 48px; padding: .3rem .8rem; }
+.nav-semana-titulo { text-align: center; }
+.nav-semana-titulo h2 { margin: 0 0 .15rem; font-size: 1.25rem; }
+.dias { display: grid; gap: .6rem; }
+.dia { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: .9rem; padding: .6rem .75rem .75rem; display: grid; gap: .5rem; align-content: start; }
+.dia-hoy { border: 2px solid var(--marca); }
+.dia-pasado { opacity: .75; }
+.dia-cabecera { display: flex; align-items: center; gap: .5rem; }
+.dia-titulo { margin: 0; display: flex; align-items: baseline; gap: .4rem; flex: 1; font-size: 1rem; }
+.dia-semana { text-transform: capitalize; color: var(--gris); font-weight: 700; }
+.dia-numero { font-size: 1.35rem; font-weight: 800; }
+.boton-mas { font-size: 1.4rem; line-height: 1; min-width: 44px; padding: .2rem .7rem; }
+.dia-vacio { font-size: .9rem; }
+.sesiones-dia { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
+.sesion { border-radius: .7rem; background: var(--marca-suave); color: #4a1503; }
+.sesion > summary { display: grid; gap: .05rem; padding: .5rem .7rem; cursor: pointer; min-height: 44px; list-style: none; }
+.sesion > summary::-webkit-details-marker { display: none; }
+.sesion-hora { font-size: .85rem; font-weight: 800; }
+.sesion-datos { font-size: .85rem; color: #6b2a12; }
+.sesion[open] > summary { border-bottom: 1px solid #f3c2ad; }
+.sesion .tareas { padding: .4rem .7rem .6rem 1.8rem; margin: 0; font-size: .95rem; }
+.rejilla-tarea { display: grid; gap: 1rem; }
 
 dialog#dialogo-sesion {
   width: min(44rem, calc(100% - 1rem)); max-height: calc(100% - 1rem);
@@ -235,16 +247,17 @@ dialog#dialogo-sesion::backdrop { background: rgba(22, 19, 31, .55); }
 .parametros[open] > summary { margin-bottom: .75rem; }
 .caja-ejercicio { border: 2px solid var(--marca); display: grid; gap: .75rem; }
 .boton.pequeno:disabled { cursor: not-allowed; }
-.semanas-pasadas > summary::before, .parametros > summary::before {
+.parametros > summary::before {
   content: "▸"; display: inline-block; margin-right: .5rem; transition: transform .15s;
 }
-.semanas-pasadas[open] > summary::before, .parametros[open] > summary::before { transform: rotate(90deg); }
-.sesiones-semana summary::after { content: "Ver tareas ▸"; font-size: .9rem; font-weight: 700; color: var(--marca); }
-.sesiones-semana details[open] summary::after { content: "Ocultar tareas ▾"; }
+.parametros[open] > summary::before { transform: rotate(90deg); }
+.sesion > summary::after { content: "Ver tareas ▸"; font-size: .85rem; font-weight: 700; color: var(--marca-oscuro); }
+.sesion[open] > summary::after { content: "Ocultar ▾"; }
 
 @media (min-width: 40rem) {
   .rejilla-2 { grid-template-columns: 1fr 1fr; }
   .rejilla-3 { grid-template-columns: repeat(3, 1fr); }
+  .rejilla-tarea { grid-template-columns: 2fr 1fr; }
   .campo-ancho { grid-column: 1 / -1; }
   .botones { grid-template-columns: auto auto; justify-content: start; }
   .botones .boton { width: auto; }
@@ -256,3 +269,13 @@ dialog#dialogo-sesion::backdrop { background: rgba(22, 19, 31, .55); }
 
 /* Separación de los avisos que van sueltos en la página */
 main > .aviso { margin-bottom: 1rem; }
+
+/* Calendario: los 7 días en columnas cuando hay sitio */
+@media (min-width: 56rem) {
+  .dias { grid-template-columns: repeat(7, 1fr); gap: .5rem; }
+  .dia { min-height: 12rem; padding: .5rem; }
+  .dia-cabecera { flex-wrap: wrap; }
+  .dia-titulo { flex-direction: column; gap: 0; }
+  .dia-cabecera .chip { display: none; }   /* el borde de color ya marca hoy */
+  .dia-hoy .dia-semana { color: var(--marca); }
+}
