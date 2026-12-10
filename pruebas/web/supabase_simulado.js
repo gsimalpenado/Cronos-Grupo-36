@@ -47,6 +47,7 @@
         return { data: window.__resueltas ? [] : (c && c.recibidas) || [], error: null };              // las que me llegan
       }
       if (c && c.vacio) return { data: [], error: null };      // entrenador recién registrado
+      if (tabla === "atletas" && filtros.dni_atleta) return { data: DATOS.atletas.find((x) => x.dni_atleta === filtros.dni_atleta) || null, error: null };
       return { data: DATOS[tabla] || [], error: null };
     };
     const q = {

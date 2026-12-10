@@ -232,6 +232,9 @@ a.chip { min-height: 44px; }
 .sesion[open] > summary { border-bottom: 1px solid #f3c2ad; }
 .sesion .tareas { padding: .4rem .7rem .6rem 1.8rem; margin: 0; font-size: .95rem; }
 .rejilla-tarea { display: grid; gap: 1rem; }
+.tareas-atleta li { margin-bottom: .4rem; }
+.tarea-nombre { display: block; font-weight: 700; }
+.tarea-datos { display: block; font-size: .85rem; color: #6b2a12; }
 
 dialog#dialogo-sesion {
   width: min(44rem, calc(100% - 1rem)); max-height: calc(100% - 1rem);
