@@ -64,8 +64,23 @@ with sync_playwright() as p:
     ok("8 enlace mágico → shouldCreateUser=false (no crea cuentas)", r and r[-1]["options"]["shouldCreateUser"] is False and r[-1]["options"]["emailRedirectTo"] == BASE, str(r))
     ok("8b tipo de teclado de correo", pg.get_attribute("#entrar-email", "type") == "email" and pg.get_attribute("#entrar-email", "inputmode") == "email")
     pg.fill("#entrar-password", "bienbien1"); pg.click("#form-entrar button[type=submit]"); pg.wait_for_url("**/atleta.html", timeout=3000); pg.wait_for_timeout(400)
-    ok("9 atleta entra → «Mi entrenamiento de hoy» con su sesión y tareas",
-       "Series 6x400" in txt(pg, "#sesiones-hoy") and "105 % VAM" in txt(pg, "#sesiones-hoy") and "0.4 km" in txt(pg, "#sesiones-hoy") and "descanso 00:01:30" in txt(pg, "#sesiones-hoy") and "carrera continua" in txt(pg, "#sesiones-hoy") and "Lucía Atleta" in txt(pg, "#usuario-nombre"))
+    hoyA = txt(pg, "#dias .dia-hoy")
+    ok("9 atleta entra → calendario con la sesión de hoy abierta y sus tareas con todos sus datos",
+       "Series 6x400" in hoyA and "105 % VAM" in hoyA and "0,4 km" in hoyA and "descanso 1:30" in hoyA and "carrera continua" in hoyA and "parte principal" in hoyA
+       and pg.evaluate("document.querySelector('#dias .dia-hoy details').open") and "Lucía Atleta" in txt(pg, "#usuario-nombre"), hoyA)
+    ok("9a saludo y tarjeta «Tu grupo de entrenamiento» con el grupo y su entrenador",
+       txt(pg, "#saludo-nombre") == "Hola, Lucía" and txt(pg, "#grupo-nombre") == "Medio fondo"
+       and txt(pg, "#grupo-entrenador") == "Entrena: Marta Entrenadora" and txt(pg, "#fecha-hoy") != "", txt(pg, ".tarjeta-grupo"))
+    ok("9b calendario del atleta: 7 días, «Semana 2 · …», su grupo y SIN botones «+»",
+       pg.locator("#dias .dia").count() == 7 and txt(pg, "#titulo-semana").startswith("Semana 2 · ")
+       and "Semana normal · 1 sesión · 6 km" == txt(pg, "#resumen-semana") and pg.locator("#dias .boton-mas").count() == 0, txt(pg, "#resumen-semana"))
+    pg.click("#semana-siguiente"); pg.wait_for_timeout(200)
+    ok("9c «›» lleva a la semana siguiente (sin planificar) y «Ir a esta semana» vuelve",
+       "aún no ha planificado" in txt(pg, "#resumen-semana") and pg.locator("#dias .dia-hoy").count() == 0 and pg.is_visible("#ir-hoy"))
+    pg.click("#ir-hoy"); pg.wait_for_timeout(200)
+    pequenos = pg.evaluate("""[...document.querySelectorAll('main button, main summary')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.textContent.trim())""")
+    ok("9d atleta en el móvil: vuelve a hoy, todo pulsable con el dedo y nada se sale",
+       pg.locator("#dias .dia-hoy").count() == 1 and not pequenos and pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), str(pequenos))
     pg.screenshot(path="pruebas/web/capturas/m_atleta.png", full_page=True)
     pg.goto(BASE + "index.html"); pg.wait_for_timeout(400)
     ok("10 sesión recordada: al volver a abrir va directo al panel", pg.url.endswith("atleta.html"))

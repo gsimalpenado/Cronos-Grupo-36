@@ -17,5 +17,7 @@
   --error: #b3261e;           /* textos de error (6.5:1 sobre blanco) */
   --error-fondo: #fde2e0;
   --ok-fondo: #d3f2e2;
+  --lila: #e9e2fb;            /* tarjeta «Tu grupo» del atleta */
+  --lila-tinta: #4b3190;      /* texto sobre lila (7.6:1) */
   --foco: #1d4ed8;            /* contorno al navegar con el teclado */
 }

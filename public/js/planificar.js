@@ -15,6 +15,8 @@
 // =====================================================================
 (function () {
   const { db, $, el, abrirPanel, avisoGeneral, hoyTexto } = window.Cronos;
+  // Fechas y dibujo de los 7 días: comunes con la vista del atleta (js/calendario.js)
+  const { sumarDias, lunesDe, rango, nombreDia, formatoKm, pintarDias } = window.Cronos.cal;
   const TIPO_POR_DEFECTO = "Semana normal";
 
   // ---------------------------------------------------------------
@@ -52,11 +54,6 @@
     return dos(h) + ":" + dos(m) + ":" + dos(s);
   }
 
-  function aFecha(texto) { const [a, m, d] = texto.split("-").map(Number); return new Date(a, m - 1, d); }
-  function aTexto(f) { return f.getFullYear() + "-" + String(f.getMonth() + 1).padStart(2, "0") + "-" + String(f.getDate()).padStart(2, "0"); }
-  function sumarDias(texto, n) { const f = aFecha(texto); f.setDate(f.getDate() + n); return aTexto(f); }
-  function lunesDe(texto) { const f = aFecha(texto); f.setDate(f.getDate() - ((f.getDay() + 6) % 7)); return aTexto(f); }
-
   // Nº de una semana nueva: las que tiene el grupo antes de ella + 1
   function numeroNuevaSemana(semanasGrupo, lunes) {
     return semanasGrupo.filter((s) => s.fecha_inicio < lunes).length + 1;
@@ -69,18 +66,6 @@
     return Math.round(conKm.reduce((s, t) => s + t.km * (t.repeticiones || 1), 0) * 1000) / 1000;
   }
 
-  // "7 – 13 dic" (o "29 dic – 4 ene")
-  function rango(inicio, fin) {
-    const f1 = aFecha(inicio), f2 = aFecha(fin);
-    const mes = (f) => f.toLocaleDateString("es-ES", { month: "short" }).replace(".", "");
-    return f1.getMonth() === f2.getMonth()
-      ? f1.getDate() + " – " + f2.getDate() + " " + mes(f2)
-      : f1.getDate() + " " + mes(f1) + " – " + f2.getDate() + " " + mes(f2);
-  }
-
-  // "lunes 7"
-  const nombreDia = (fecha) => aFecha(fecha).toLocaleDateString("es-ES", { weekday: "long", day: "numeric" });
-
   // Error de Supabase → frase en español para el entrenador
   function mensajeError(error) {
     const m = (error && (error.message || String(error))) || "";
@@ -90,8 +75,6 @@
     if (error && error.code === "23514") return "Algún dato no es válido (por ejemplo, un número negativo).";
     return "No se ha podido guardar: " + m;
   }
-
-  const formatoKm = (n) => Number(n).toLocaleString("es-ES", { maximumFractionDigits: 2 });
 
   // ---------------------------------------------------------------
   // Estado de la pantalla
@@ -181,36 +164,8 @@
     $("resumen-semana").textContent = partes.join(" · ");
     $("ir-hoy").hidden = lunes === lunesDe(hoy);
 
-    // Los 7 días
-    const caja = $("dias");
-    caja.replaceChildren();
-    for (let i = 0; i < 7; i++) {
-      const fecha = sumarDias(lunes, i);
-      const delDia = sesiones.filter((x) => x.fecha === fecha);
-      const dia = el("section", null, "dia" + (fecha === hoy ? " dia-hoy" : "") + (fecha < hoy ? " dia-pasado" : ""));
-      dia.setAttribute("aria-label", nombreDia(fecha) + (fecha === hoy ? " (hoy)" : ""));
-      const cab = el("div", null, "dia-cabecera");
-      const titulo = el("h3", null, "dia-titulo");
-      titulo.append(el("span", aFecha(fecha).toLocaleDateString("es-ES", { weekday: "short" }).replace(".", ""), "dia-semana"));
-      titulo.append(el("span", String(aFecha(fecha).getDate()), "dia-numero"));
-      cab.append(titulo);
-      if (fecha === hoy) cab.append(el("span", "Hoy", "chip chip-en-curso"));
-      const mas = el("button", "+", "boton secundario pequeno boton-mas");
-      mas.type = "button";
-      mas.setAttribute("aria-label", "Añadir sesión el " + nombreDia(fecha));
-      mas.addEventListener("click", () => abrirSesion(fecha));
-      cab.append(mas);
-      dia.append(cab);
-
-      if (delDia.length) {
-        const ul = el("ul", null, "sesiones-dia");
-        for (const x of delDia) ul.append(tarjetaSesion(x));
-        dia.append(ul);
-      } else {
-        dia.append(el("p", "Descanso", "muted sin-margen dia-vacio"));
-      }
-      caja.append(dia);
-    }
+    // Los 7 días, cada uno con su «+»
+    pintarDias($("dias"), { lunes, sesiones, tarjeta: tarjetaSesion, alAnadir: abrirSesion });
   }
 
   function tarjetaSesion(x) {
