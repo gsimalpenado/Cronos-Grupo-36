@@ -194,7 +194,7 @@ with sync_playwright() as p:
     t1 = "#lista-tareas > li:nth-child(1) "
     pg.select_option(t1 + "[data-campo=ejercicio]", "e-carrera")
     ok("C8b selección de parámetros: al empezar no sale ningún campo de datos",
-       not any(pg.is_visible(t1 + "[data-campo=%s]" % c) for c in ("km", "duracion", "vam", "rm", "descanso")) and pg.locator(t1 + ".chip-param").count() == 5)
+       not any(pg.is_visible(t1 + "[data-campo=%s]" % c) for c in ("repeticiones", "km", "duracion", "vam", "rm", "descanso")) and pg.locator(t1 + ".chip-param").count() == 6)
     ok("C8a al elegir el ejercicio desaparece su error", txt(pg, t1 + "[data-error=ejercicio]") == "" and pg.get_attribute(t1 + "[data-campo=ejercicio]", "aria-invalid") != "true")
     pg.click(t1 + ".chip-param[data-mostrar=km]")
     ok("C8c marcar «Km» enseña su campo (con el cursor dentro) y el botón queda marcado",
@@ -212,7 +212,7 @@ with sync_playwright() as p:
     ok("C10 «Nuevo» crea el ejercicio (a nombre del entrenador) y queda elegido en esa tarea",
        nuevo == [{"dni_entrenador": "22222222J", "nombre_ejercicio": "Técnica A", "video_demostracion": None}]
        and pg.input_value(t2 + "[data-campo=ejercicio]") == "e-nuevo" and pg.input_value(t1 + "[data-campo=ejercicio]") == "e-carrera" and not pg.is_visible("#caja-ejercicio"), str(nuevo))
-    pg.fill(t2 + "[data-campo=repeticiones]", "6"); pg.click(t2 + ".chip-param[data-mostrar=km]"); pg.fill(t2 + "[data-campo=km]", "0,4")
+    pg.click(t2 + ".chip-param[data-mostrar=repeticiones]"); pg.fill(t2 + "[data-campo=repeticiones]", "6"); pg.click(t2 + ".chip-param[data-mostrar=km]"); pg.fill(t2 + "[data-campo=km]", "0,4")
     pg.click(t2 + ".chip-param[data-mostrar=descanso]"); pg.fill(t2 + "[data-campo=descanso]", "1:75")
     pg.click("#guardar-sesion"); pg.wait_for_timeout(100)
     ok("C11 descanso mal escrito → error debajo del campo y no se guarda",
