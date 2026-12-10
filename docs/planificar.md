@@ -13,8 +13,8 @@ solo ve un **calendario**.
 | Pestañas de grupos | Elige el grupo. También se puede abrir con `planificar.html?grupo=Medio%20fondo` |
 | Cabecera de la semana | «‹ Semana 2 · 7 – 13 dic ›»: las flechas van a la semana anterior o siguiente. Debajo, el tipo de semana, cuántas sesiones tiene y los km. «Ir a esta semana» vuelve a la actual |
 | Los 7 días | De lunes a domingo (en el móvil uno debajo de otro; en el ordenador, en columnas). Hoy va resaltado. Cada día enseña sus sesiones (hora, nombre, nº de tareas, tipo y km; «Ver tareas» las despliega) o «Descanso» |
-| «+» de cada día | Abre la sesión de ese día: nombre, hora, tipo y sus **tareas** |
-| Cada tarea | Ejercicio (o «Nuevo» para crearlo ahí mismo) y repeticiones. En «Más datos»: km, duración, descanso, %VAM, %1RM, parte de la sesión y nombre |
+| «+» de cada día | Abre la sesión de ese día: hora, tipo y sus **tareas**. El nombre ya no se escribe: se pone solo «Sesión del jueves 10» (la base de datos exige un nombre) |
+| Cada tarea | Ejercicio (o «Nuevo» para crearlo ahí mismo) y repeticiones. Debajo, **«¿Qué datos lleva?»**: botones Km, Duración, % VAM, % 1RM y Descanso; al marcar uno aparece su campo y al desmarcarlo se oculta y se borra. En «Más opciones»: parte de la sesión y nombre de la tarea |
 
 ## Cómo se guarda
 

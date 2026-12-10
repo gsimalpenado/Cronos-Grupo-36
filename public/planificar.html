@@ -59,11 +59,6 @@
       <h2 id="titulo-sesion">Nueva sesión</h2>
       <p id="sesion-semana" class="muted sin-margen"></p>
       <div class="rejilla-2">
-        <div class="campo campo-ancho">
-          <label for="ses-nombre">Nombre de la sesión</label>
-          <input type="text" id="ses-nombre" required placeholder="Por ejemplo: Series 6 × 400" aria-describedby="ses-nombre-error">
-          <p id="ses-nombre-error" class="error-campo"></p>
-        </div>
         <div class="campo">
           <label for="ses-hora">Hora (opcional)</label>
           <input type="time" id="ses-hora">
@@ -134,19 +129,32 @@
           <p class="error-campo" data-error="repeticiones"></p>
         </div>
       </div>
+      <!-- Selección de parámetros: se marca qué datos lleva la tarea y solo salen esos campos -->
+      <fieldset class="elegir-parametros">
+        <legend>¿Qué datos lleva?</legend>
+        <div class="chips-parametros">
+          <button type="button" class="chip-param" data-mostrar="km" aria-pressed="false">Km</button>
+          <button type="button" class="chip-param" data-mostrar="duracion" aria-pressed="false">Duración</button>
+          <button type="button" class="chip-param" data-mostrar="vam" aria-pressed="false">% VAM</button>
+          <button type="button" class="chip-param" data-mostrar="rm" aria-pressed="false">% 1RM</button>
+          <button type="button" class="chip-param" data-mostrar="descanso" aria-pressed="false">Descanso</button>
+        </div>
+      </fieldset>
+      <div class="rejilla-3 parametros-elegidos">
+        <div class="campo" data-param="km" hidden><label data-para="km">Km</label>
+          <input type="text" data-campo="km" inputmode="decimal" placeholder="0,4"><p class="error-campo" data-error="km"></p></div>
+        <div class="campo" data-param="duracion" hidden><label data-para="duracion">Duración</label>
+          <input type="text" data-campo="duracion" placeholder="mm:ss"><p class="error-campo" data-error="duracion"></p></div>
+        <div class="campo" data-param="vam" hidden><label data-para="vam">% VAM</label>
+          <input type="text" data-campo="vam" inputmode="decimal" placeholder="105"><p class="error-campo" data-error="vam"></p></div>
+        <div class="campo" data-param="rm" hidden><label data-para="rm">% 1RM</label>
+          <input type="text" data-campo="rm" inputmode="decimal" placeholder="75"><p class="error-campo" data-error="rm"></p></div>
+        <div class="campo" data-param="descanso" hidden><label data-para="descanso">Descanso</label>
+          <input type="text" data-campo="descanso" placeholder="mm:ss"><p class="error-campo" data-error="descanso"></p></div>
+      </div>
       <details class="parametros">
-        <summary>Más datos: km, duración, intensidad, descanso…</summary>
-        <div class="rejilla-3">
-          <div class="campo"><label data-para="km">Km</label>
-            <input type="text" data-campo="km" inputmode="decimal" placeholder="0,4"><p class="error-campo" data-error="km"></p></div>
-          <div class="campo"><label data-para="duracion">Duración</label>
-            <input type="text" data-campo="duracion" placeholder="mm:ss"><p class="error-campo" data-error="duracion"></p></div>
-          <div class="campo"><label data-para="descanso">Descanso</label>
-            <input type="text" data-campo="descanso" placeholder="mm:ss"><p class="error-campo" data-error="descanso"></p></div>
-          <div class="campo"><label data-para="vam">% VAM</label>
-            <input type="text" data-campo="vam" inputmode="decimal" placeholder="105"><p class="error-campo" data-error="vam"></p></div>
-          <div class="campo"><label data-para="rm">% 1RM</label>
-            <input type="text" data-campo="rm" inputmode="decimal" placeholder="75"><p class="error-campo" data-error="rm"></p></div>
+        <summary>Más opciones: parte de la sesión y nombre de la tarea</summary>
+        <div class="rejilla-2">
           <div class="campo"><label data-para="parte">Parte</label>
             <select data-campo="parte">
               <option value="">—</option>
