@@ -41,7 +41,7 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 | Archivo | Qué es |
 |---|---|
 | `index.html` + `js/acceso.js` | Acceso: entrar (contraseña, enlace mágico, contraseña olvidada) y crear cuenta (con código o solicitud) |
-| `atleta.html` | Panel del atleta: calendario semanal (solo lectura) con todas sus sesiones y tareas (`docs/atleta.md`) |
+| `atleta.html` | Panel del atleta: saludo, tarjeta «Tu grupo de entrenamiento» y calendario semanal (solo lectura) con todas sus sesiones y tareas (`docs/atleta.md`) |
 | `js/calendario.js` | Común a los calendarios: fechas y los 7 días de la semana (`Cronos.cal`) |
 | `entrenador.html` + `js/inicio-entrenador.js` | Inicio del entrenador o admin: saludo y estado del día, próxima sesión, resumen, accesos rápidos; debajo, solicitudes, «Mis grupos» y códigos de invitación (`docs/inicio-entrenador.md`) |
 | `mis-atletas.html` | Lista de los atletas del entrenador, por grupo (solo lectura) |

@@ -68,8 +68,11 @@ with sync_playwright() as p:
     ok("9 atleta entra → calendario con la sesión de hoy abierta y sus tareas con todos sus datos",
        "Series 6x400" in hoyA and "105 % VAM" in hoyA and "0,4 km" in hoyA and "descanso 1:30" in hoyA and "carrera continua" in hoyA and "parte principal" in hoyA
        and pg.evaluate("document.querySelector('#dias .dia-hoy details').open") and "Lucía Atleta" in txt(pg, "#usuario-nombre"), hoyA)
+    ok("9a saludo y tarjeta «Tu grupo de entrenamiento» con el grupo y su entrenador",
+       txt(pg, "#saludo-nombre") == "Hola, Lucía" and txt(pg, "#grupo-nombre") == "Medio fondo"
+       and txt(pg, "#grupo-entrenador") == "Entrena: Marta Entrenadora" and txt(pg, "#fecha-hoy") != "", txt(pg, ".tarjeta-grupo"))
     ok("9b calendario del atleta: 7 días, «Semana 2 · …», su grupo y SIN botones «+»",
-       pg.locator("#dias .dia").count() == 7 and txt(pg, "#titulo-semana").startswith("Semana 2 · ") and txt(pg, "#mi-grupo") == "Grupo: Medio fondo"
+       pg.locator("#dias .dia").count() == 7 and txt(pg, "#titulo-semana").startswith("Semana 2 · ")
        and "Semana normal · 1 sesión · 6 km" == txt(pg, "#resumen-semana") and pg.locator("#dias .boton-mas").count() == 0, txt(pg, "#resumen-semana"))
     pg.click("#semana-siguiente"); pg.wait_for_timeout(200)
     ok("9c «›» lleva a la semana siguiente (sin planificar) y «Ir a esta semana» vuelve",

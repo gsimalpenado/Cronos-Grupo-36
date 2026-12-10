@@ -5,7 +5,13 @@ El atleta ve un **calendario de la semana**, igual que el del entrenador en
 
 ## Qué muestra
 
-- Arriba: «Mi entrenamiento» y su grupo.
+- Arriba, como en el artefacto de Cronos: la fecha de hoy, «Hola, Carmen» y la
+  tarjeta lila **«Tu grupo de entrenamiento»** con el nombre del grupo y
+  «Entrena: …». Sale de una sola consulta: `atletas` → `grupos_entrenamiento`
+  → `entrenadores` (siguiendo las claves ajenas).
+- **Compañeros:** el artefacto también enseña los compañeros del grupo, pero con
+  las políticas actuales un atleta **no puede ver** a otros atletas (solo su
+  propia ficha). Mostrarlos necesitaría una migración nueva, que habría que aprobar.
 - Cabecera de la semana: `Semana 2 · 7 – 13 dic` (el número sale de la tabla
   `semanas`) y un resumen: tipo de semana, nº de sesiones y km.
   Si la semana no está planificada: «Tu entrenador aún no ha planificado esta semana».

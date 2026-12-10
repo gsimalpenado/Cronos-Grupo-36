@@ -20,8 +20,18 @@
 
   <main id="contenido" class="ancho" hidden>
     <p id="aviso-general" class="aviso error" role="alert" hidden></p>
-    <h1>Mi entrenamiento</h1>
-    <p id="mi-grupo" class="muted"></p>
+    <!-- Saludo y tarjeta «Tu grupo de entrenamiento» (como en el artefacto de Cronos) -->
+    <section class="saludo" aria-labelledby="saludo-nombre">
+      <p id="fecha-hoy" class="antetitulo"></p>
+      <h1 id="saludo-nombre">Hola</h1>
+    </section>
+    <section class="tarjeta tarjeta-grupo" aria-labelledby="grupo-nombre">
+      <p class="antetitulo sin-margen">Tu grupo de entrenamiento</p>
+      <h2 id="grupo-nombre" class="grupo-nombre">Cargando…</h2>
+      <p id="grupo-entrenador" class="sin-margen"></p>
+    </section>
+
+    <h2 class="titulo-seccion">Tu semana</h2>
 
     <!-- Calendario de la semana (el mismo que ve el entrenador, sin «+») -->
     <section class="calendario" aria-labelledby="titulo-semana">
@@ -47,15 +57,32 @@
     // Panel del atleta: calendario de la semana con todas sus sesiones.
     // Las políticas RLS hacen que solo lleguen las semanas y sesiones de SU grupo.
     (async function () {
-      const { db, $, abrirPanel, hoyTexto, el, avisoGeneral } = window.Cronos;
+      const { db, $, abrirPanel, hoyTexto, fechaLarga, el, avisoGeneral } = window.Cronos;
       const { sumarDias, lunesDe, rango, formatoKm, formatoDuracion, pintarDias } = window.Cronos.cal;
       const cuenta = await abrirPanel("atleta");
 
       let lunes = lunesDe(hoyTexto());
 
-      // Su grupo (para el subtítulo)
-      const ficha = await db.from("atletas").select("nombre_grupo").eq("dni_atleta", cuenta.perfil.dni).maybeSingle();
-      if (ficha.data && ficha.data.nombre_grupo) $("mi-grupo").textContent = "Grupo: " + ficha.data.nombre_grupo;
+      // Saludo: fecha de hoy y «Hola, Carmen»
+      const hoyLargo = fechaLarga(hoyTexto());
+      $("fecha-hoy").textContent = hoyLargo.charAt(0).toUpperCase() + hoyLargo.slice(1);
+      $("saludo-nombre").textContent = "Hola, " + String(cuenta.perfil.nombre_apellidos || "").split(" ")[0];
+
+      // Tu grupo y quién lo entrena: atletas → grupos_entrenamiento → entrenadores
+      // (las claves ajenas permiten traerlo todo en una sola consulta)
+      const ficha = await db.from("atletas")
+        .select("nombre_grupo, grupos_entrenamiento(entrenadores(nombre_apellidos))")
+        .eq("dni_atleta", cuenta.perfil.dni).maybeSingle();
+      if (ficha.error) {
+        $("grupo-nombre").textContent = "No se ha podido cargar";
+      } else if (!ficha.data) {
+        $("grupo-nombre").textContent = "Sin grupo";
+        $("grupo-entrenador").textContent = "Pide a tu entrenador que te dé de alta en un grupo.";
+      } else {
+        $("grupo-nombre").textContent = ficha.data.nombre_grupo;
+        const entrenador = valor(valor(ficha.data.grupos_entrenamiento, "entrenadores") , "nombre_apellidos");
+        $("grupo-entrenador").textContent = entrenador ? "Entrena: " + entrenador : "Sin entrenador asignado";
+      }
 
       $("semana-anterior").addEventListener("click", () => { lunes = sumarDias(lunes, -7); cargarSemana(); });
       $("semana-siguiente").addEventListener("click", () => { lunes = sumarDias(lunes, 7); cargarSemana(); });
