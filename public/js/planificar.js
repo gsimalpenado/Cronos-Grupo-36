@@ -199,7 +199,6 @@
     estado.dia = fecha;
     const f = $("form-sesion");
     f.reset();
-    errorCampo($("ses-nombre"), $("ses-nombre-error"), "");
     $("tareas-error").textContent = "";
     $("sesion-error").hidden = true;
     $("caja-ejercicio").hidden = true;
@@ -208,7 +207,7 @@
     $("lista-tareas").replaceChildren();
     anadirTarea();
     $("dialogo-sesion").showModal();
-    $("ses-nombre").focus();
+    $("ses-hora").focus();
   }
 
   function cerrarSesion() { $("dialogo-sesion").close(); }
@@ -238,9 +237,25 @@
       const err = li.querySelector('[data-error="' + nombre + '"]');
       if (err) { err.id = campo.id + "-error"; campo.setAttribute("aria-describedby", err.id); }
     }
-    opcionesEjercicio(li.querySelector('[data-campo="ejercicio"]'));
+    const selEj = li.querySelector('[data-campo="ejercicio"]');
+    opcionesEjercicio(selEj);
+    // Al elegir un ejercicio, quitar el error «Elige el ejercicio» si lo había
+    selEj.addEventListener("change", () => { if (selEj.value) errorCampo(selEj, li.querySelector('[data-error="ejercicio"]'), ""); });
     li.querySelector(".quitar-tarea").addEventListener("click", () => { li.remove(); renumerar(); });
     li.querySelector(".nuevo-ejercicio").addEventListener("click", () => abrirEjercicio(li));
+    // Selección de parámetros: cada botón enseña u oculta su campo.
+    // Al ocultarlo se borra lo escrito, para no guardar un dato que ya no se ve.
+    for (const chip of li.querySelectorAll(".chip-param")) {
+      chip.addEventListener("click", () => {
+        const activo = chip.getAttribute("aria-pressed") !== "true";
+        chip.setAttribute("aria-pressed", String(activo));
+        const caja = li.querySelector('[data-param="' + chip.dataset.mostrar + '"]');
+        const campo = caja.querySelector("[data-campo]");
+        caja.hidden = !activo;
+        if (activo) campo.focus();
+        else { campo.value = ""; errorCampo(campo, caja.querySelector(".error-campo"), ""); }
+      });
+    }
     $("lista-tareas").append(li);
     renumerar();
     return li;
@@ -281,9 +296,6 @@
     const rm = numero(v("rm").value);
     fallo("rm", rm === undefined || (rm != null && (rm <= 0 || rm > 120)) ? "Escribe un porcentaje (por ejemplo 75)." : "");
 
-    // Si hay un error en «Más datos», abrir el desplegable para que se vea
-    if (primero && primero.closest("details")) primero.closest("details").open = true;
-
     const ejercicio = estado.ejercicios.find((e) => e.id_ejercicio === idEj);
     const nombre = v("nombre").value.trim() || (ejercicio ? ejercicio.nombre_ejercicio : "");
     const datos = { nombre_tarea: nombre, id_ejercicio: idEj, parte_sesion: v("parte").value || null, repeticiones: reps };
@@ -319,10 +331,10 @@
 
   async function guardarSesion(ev) {
     ev.preventDefault();
-    const nombre = $("ses-nombre").value.trim();
+    // La sesión ya no se nombra a mano: la base de datos exige un nombre,
+    // así que se pone solo «Sesión del jueves 10».
+    const nombre = "Sesión del " + nombreDia(estado.dia);
     let primero = null;
-    errorCampo($("ses-nombre"), $("ses-nombre-error"), nombre ? "" : "Escribe el nombre de la sesión.");
-    if (!nombre) primero = $("ses-nombre");
 
     const tareas = [...$("lista-tareas").children];
     $("tareas-error").textContent = tareas.length ? "" : "Añade al menos una tarea.";

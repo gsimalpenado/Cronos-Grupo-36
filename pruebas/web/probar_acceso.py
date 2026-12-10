@@ -184,15 +184,27 @@ with sync_playwright() as p:
     pg.click("#dias .dia-hoy .boton-mas"); pg.wait_for_timeout(150)
     ok("C7 «+» abre la sesión de ese día con una tarea (sin poder quitarla)",
        pg.is_visible("#dialogo-sesion") and txt(pg, "#sesion-semana").endswith("· Medio fondo") and txt(pg, "#sesion-semana")[0].isupper()
-       and pg.locator("#lista-tareas > li").count() == 1 and pg.is_disabled("#lista-tareas .quitar-tarea") and pg.evaluate("document.activeElement.id") == "ses-nombre")
+       and pg.locator("#lista-tareas > li").count() == 1 and pg.is_disabled("#lista-tareas .quitar-tarea") and pg.evaluate("document.activeElement.id") == "ses-hora"
+       and pg.locator("#ses-nombre").count() == 0)
     pg.click("#guardar-sesion"); pg.wait_for_timeout(100)
-    ok("C8 sin nombre ni ejercicio → errores en español y no se guarda",
-       "nombre de la sesión" in txt(pg, "#ses-nombre-error") and "Elige el ejercicio" in pg.inner_text("#lista-tareas")
+    ok("C8 sin ejercicio → error en español y no se guarda (ya no se pide nombre de sesión)",
+       "Elige el ejercicio" in pg.inner_text("#lista-tareas")
        and pg.get_attribute("#lista-tareas [data-campo=ejercicio]", "aria-invalid") == "true" and not llamadas(pg, "rpc:crear_sesion"))
-    pg.fill("#ses-nombre", "Rodaje y técnica"); pg.fill("#ses-hora", "18:30")
+    pg.fill("#ses-hora", "18:30")
     t1 = "#lista-tareas > li:nth-child(1) "
     pg.select_option(t1 + "[data-campo=ejercicio]", "e-carrera")
-    pg.click(t1 + "summary"); pg.fill(t1 + "[data-campo=km]", "2"); pg.fill(t1 + "[data-campo=vam]", "70"); pg.select_option(t1 + "[data-campo=parte]", "calentamiento")
+    ok("C8b selección de parámetros: al empezar no sale ningún campo de datos",
+       not any(pg.is_visible(t1 + "[data-campo=%s]" % c) for c in ("km", "duracion", "vam", "rm", "descanso")) and pg.locator(t1 + ".chip-param").count() == 5)
+    ok("C8a al elegir el ejercicio desaparece su error", txt(pg, t1 + "[data-error=ejercicio]") == "" and pg.get_attribute(t1 + "[data-campo=ejercicio]", "aria-invalid") != "true")
+    pg.click(t1 + ".chip-param[data-mostrar=km]")
+    ok("C8c marcar «Km» enseña su campo (con el cursor dentro) y el botón queda marcado",
+       pg.is_visible(t1 + "[data-campo=km]") and pg.get_attribute(t1 + ".chip-param[data-mostrar=km]", "aria-pressed") == "true"
+       and pg.evaluate("document.activeElement.dataset.campo") == "km" and not pg.is_visible(t1 + "[data-campo=vam]"))
+    pg.fill(t1 + "[data-campo=km]", "9"); pg.click(t1 + ".chip-param[data-mostrar=km]")
+    ok("C8d desmarcarlo lo oculta y borra lo escrito", not pg.is_visible(t1 + "[data-campo=km]") and pg.input_value(t1 + "[data-campo=km]") == "")
+    pg.click(t1 + ".chip-param[data-mostrar=km]"); pg.click(t1 + ".chip-param[data-mostrar=vam]")
+    pg.fill(t1 + "[data-campo=km]", "2"); pg.fill(t1 + "[data-campo=vam]", "70")
+    pg.locator("#lista-tareas > li:nth-child(1)").screenshot(path="pruebas/web/capturas/tarea_parametros.png"); pg.click(t1 + "summary"); pg.select_option(t1 + "[data-campo=parte]", "calentamiento")
     pg.click("#anadir-tarea"); t2 = "#lista-tareas > li:nth-child(2) "
     ok("C9 «+ Añadir tarea» añade la tarea 2 y ya se pueden quitar", "Tarea 2" in txt(pg, t2 + ".tarea-titulo") and not pg.is_disabled(t1 + ".quitar-tarea"))
     pg.click(t2 + ".nuevo-ejercicio"); pg.fill("#eje-nombre", "Técnica A"); pg.click("#guardar-ejercicio"); pg.wait_for_timeout(200)
@@ -200,22 +212,23 @@ with sync_playwright() as p:
     ok("C10 «Nuevo» crea el ejercicio (a nombre del entrenador) y queda elegido en esa tarea",
        nuevo == [{"dni_entrenador": "22222222J", "nombre_ejercicio": "Técnica A", "video_demostracion": None}]
        and pg.input_value(t2 + "[data-campo=ejercicio]") == "e-nuevo" and pg.input_value(t1 + "[data-campo=ejercicio]") == "e-carrera" and not pg.is_visible("#caja-ejercicio"), str(nuevo))
-    pg.fill(t2 + "[data-campo=repeticiones]", "6"); pg.click(t2 + "summary"); pg.fill(t2 + "[data-campo=km]", "0,4"); pg.fill(t2 + "[data-campo=descanso]", "1:75"); pg.click(t2 + "summary")
+    pg.fill(t2 + "[data-campo=repeticiones]", "6"); pg.click(t2 + ".chip-param[data-mostrar=km]"); pg.fill(t2 + "[data-campo=km]", "0,4")
+    pg.click(t2 + ".chip-param[data-mostrar=descanso]"); pg.fill(t2 + "[data-campo=descanso]", "1:75")
     pg.click("#guardar-sesion"); pg.wait_for_timeout(100)
-    ok("C11 descanso mal escrito → error y se abre «Más datos»",
-       "mm:ss" in pg.inner_text(t2) and pg.evaluate("document.querySelector('#lista-tareas > li:nth-child(2) details').open") and not llamadas(pg, "rpc:crear_sesion"))
+    ok("C11 descanso mal escrito → error debajo del campo y no se guarda",
+       "mm:ss" in txt(pg, t2 + "[data-error=descanso]") and pg.get_attribute(t2 + "[data-campo=descanso]", "aria-invalid") == "true" and not llamadas(pg, "rpc:crear_sesion"))
     pg.fill(t2 + "[data-campo=descanso]", "1:30"); pg.click("#guardar-sesion"); pg.wait_for_timeout(300)
     r = llamadas(pg, "rpc:crear_sesion")
-    esperado = {"p_sesion": {"nombre_grupo": "Medio fondo", "fecha_inicio": lunes, "tipo_planificacion": "Semana normal", "nombre_sesion": "Rodaje y técnica",
+    esperado = {"p_sesion": {"nombre_grupo": "Medio fondo", "fecha_inicio": lunes, "tipo_planificacion": "Semana normal", "nombre_sesion": "Sesión del " + pg.evaluate("new Date().toLocaleDateString('es-ES', {weekday: 'long', day: 'numeric'})"),
                              "fecha": hoy, "hora": "18:30", "tipo_sesion": None, "volumen_km": 4.4},
                 "p_tareas": [{"nombre_tarea": "carrera", "id_ejercicio": "e-carrera", "parte_sesion": "calentamiento", "repeticiones": None, "km": 2, "porcentaje_vam": 70},
                              {"nombre_tarea": "Técnica A", "id_ejercicio": "e-nuevo", "parte_sesion": None, "repeticiones": 6, "km": 0.4, "duracion_descanso": "00:01:30"}]}
     ok("C12 guarda la sesión con sus tareas de una vez (crear_sesion) y km = 2 + 6 × 0,4", r == [esperado] and not llamadas(pg, "insert:semanas"), str(r))
-    ok("C13 se cierra el diálogo y avisa", not pg.is_visible("#dialogo-sesion") and "«Rodaje y técnica» guardada con 2 tareas" in txt(pg, "#aviso-ok"))
+    ok("C13 se cierra el diálogo y avisa", not pg.is_visible("#dialogo-sesion") and "«Sesión del " in txt(pg, "#aviso-ok") and "guardada con 2 tareas" in txt(pg, "#aviso-ok"))
 
     # Semana siguiente: la semana se crea sola al guardar la primera sesión
     pg.click("#semana-siguiente"); pg.click("#dias .dia:nth-child(3) .boton-mas"); pg.wait_for_timeout(150)
-    pg.fill("#ses-nombre", "Rodaje"); pg.select_option("#lista-tareas [data-campo=ejercicio]", "e-carrera"); pg.click("#guardar-sesion"); pg.wait_for_timeout(300)
+    pg.select_option("#lista-tareas [data-campo=ejercicio]", "e-carrera"); pg.click("#guardar-sesion"); pg.wait_for_timeout(300)
     sem = llamadas(pg, "insert:semanas"); sig = llamadas(pg, "insert:atletas_semanas"); r = llamadas(pg, "rpc:crear_sesion")
     lunes2 = pg.evaluate("Cronos.plan.sumarDias(Cronos.plan.lunesDe(Cronos.hoyTexto()), 7)")
     ok("C14 primera sesión de una semana nueva → la semana se crea sola (nº 3, lunes a domingo) y la siguen los atletas",

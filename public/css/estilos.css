@@ -237,6 +237,14 @@ a.chip { min-height: 44px; }
 .sesion[open] > summary { border-bottom: 1px solid #f3c2ad; }
 .sesion .tareas { padding: .4rem .7rem .6rem 1.8rem; margin: 0; font-size: .95rem; }
 .rejilla-tarea { display: grid; gap: 1rem; }
+.elegir-parametros { border: 0; padding: 0; margin: .75rem 0 .25rem; }
+.elegir-parametros legend { font-weight: 700; margin-bottom: .4rem; padding: 0; }
+.chips-parametros { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chip-param { min-height: 44px; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--linea); background: var(--tarjeta); color: var(--tinta); font: inherit; font-weight: 600; cursor: pointer; }
+.chip-param[aria-pressed="true"] { background: var(--marca); border-color: var(--marca); color: #fff; }
+.chip-param[aria-pressed="true"]::before { content: "✓ "; }
+.chip-param:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.parametros-elegidos { display: grid; gap: 0 1rem; }
 .tareas-atleta li { margin-bottom: .4rem; }
 .tarea-nombre { display: block; font-weight: 700; }
 .tarea-datos { display: block; font-size: .85rem; color: #6b2a12; }
