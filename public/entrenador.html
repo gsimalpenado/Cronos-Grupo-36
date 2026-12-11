@@ -30,10 +30,25 @@
         <p id="saludo-estado" class="saludo-estado" aria-live="polite"></p>
       </section>
 
-      <!-- 2. Próxima sesión (#23) -->
-      <section class="tarjeta destacada" aria-labelledby="proxima-titulo">
-        <h2 id="proxima-titulo" class="sobretitulo">Próxima sesión</h2>
-        <div id="proxima-contenido"><p class="muted">Cargando…</p></div>
+      <!-- Solo para quien aún no tiene grupos: le guía a crear el primero -->
+      <section id="primer-grupo" class="tarjeta destacada" aria-labelledby="primer-grupo-titulo" hidden>
+        <h2 id="primer-grupo-titulo">Empieza por aquí</h2>
+        <p class="muted">Crea tu primer grupo: después podrás invitar a tus atletas y programar sus sesiones.</p>
+        <a class="boton" href="#titulo-nuevo-grupo">Crear mi primer grupo</a>
+      </section>
+
+      <!-- 2. Calendario de la semana con las sesiones de todos tus grupos -->
+      <section class="calendario" aria-labelledby="titulo-semana">
+        <div class="nav-semana">
+          <button type="button" id="semana-anterior" class="boton secundario pequeno" aria-label="Semana anterior">‹</button>
+          <div class="nav-semana-titulo">
+            <h2 id="titulo-semana">Tu semana</h2>
+            <p id="resumen-semana" class="muted sin-margen" aria-live="polite">Cargando…</p>
+          </div>
+          <button type="button" id="semana-siguiente" class="boton secundario pequeno" aria-label="Semana siguiente">›</button>
+        </div>
+        <p class="sin-margen"><button type="button" id="ir-hoy" class="enlace-boton" hidden>Ir a esta semana</button></p>
+        <div id="dias" class="dias"></div>
       </section>
 
       <!-- 3. Resumen (#24) -->
@@ -84,6 +99,7 @@
   <script src="config.js"></script>
   <script src="js/comun.js"></script>
   <script src="js/panel.js"></script>
+  <script src="js/calendario.js"></script>
   <script src="js/inicio-entrenador.js"></script>
   <script>
     // Inicio del entrenador (y del admin): resumen arriba (js/inicio-entrenador.js)
@@ -121,6 +137,7 @@
         if (error) return avisoGeneral("No se han podido cargar tus grupos: " + (error.message || error));
 
         const nSolicitudes = await cargarSolicitudes(grupos.data);
+        Cronos.inicio.calendario();
         Cronos.inicio.pintar({
           nombre: cuenta.perfil.nombre_apellidos,
           sesiones: proximas.data,

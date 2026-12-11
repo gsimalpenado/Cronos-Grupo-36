@@ -2,7 +2,7 @@
 // INICIO DEL ENTRENADOR (dashboard) · issue #21
 // Lo primero que ve el entrenador en entrenador.html. Cuatro bloques:
 //   1. pintarSaludo     → «Hola, Marta» + estado del día        (#22)
-//   2. pintarProxima    → tarjeta «Próxima sesión»               (#23)
+//   2. calendario       → calendario de la semana con sus sesiones
 //   3. pintarResumen    → nº de atletas y sesiones de hoy        (#24)
 //   4. Accesos rápidos  → están en el HTML (botones)             (#25)
 // Los datos los trae entrenador.html; aquí solo se calculan y se pintan.
@@ -42,13 +42,6 @@
     return { estado, proxima, enCurso, sesionesHoy: deHoy.length };
   }
 
-  // "Hoy", "Mañana" o "lunes, 7 de diciembre"
-  function nombreDia(fecha, hoy) {
-    if (fecha === hoy) return "Hoy";
-    if (fecha === hoyTexto(1)) return "Mañana";
-    return fechaLarga(fecha);
-  }
-
   // ---------- 1. Saludo y estado ----------
   function pintarSaludo(nombreCompleto, dia, nSolicitudes) {
     const nombre = (nombreCompleto || "").trim().split(/\s+/)[0] || "entrenador";
@@ -65,52 +58,31 @@
     }
   }
 
-  // ---------- 2. Próxima sesión ----------
-  function pintarProxima(dia, hoy, nGrupos) {
-    const caja = $("proxima-contenido");
-    caja.replaceChildren();
-    $("proxima-titulo").textContent = dia.enCurso ? "Ahora mismo" : "Próxima sesión";
-
-    const s = dia.proxima;
-    if (!s) {
-      if (!nGrupos) {
-        caja.append(el("p", "Empieza creando tu primer grupo: después podrás invitar a tus atletas y programar sus sesiones.", "muted"));
-        const ir = el("a", "Crear mi primer grupo", "boton");
-        ir.href = "#titulo-nuevo-grupo";
-        caja.append(ir);
-      } else {
-        caja.append(el("p", "No tienes sesiones programadas.", "muted"));
-      }
-      return;
+  // ---------- 2. Calendario de la semana ----------
+  // Todas las sesiones de tus grupos (RLS: un entrenador solo recibe las suyas;
+  // un admin, todas). ‹ › cambia de semana; cada sesión se abre con sus tareas.
+  let lunesVisto = null;
+  async function calendario() {
+    const cal = window.Cronos.cal;
+    if (lunesVisto === null) {
+      lunesVisto = cal.lunesDe(hoyTexto());
+      $("semana-anterior").addEventListener("click", () => { lunesVisto = cal.sumarDias(lunesVisto, -7); calendario(); });
+      $("semana-siguiente").addEventListener("click", () => { lunesVisto = cal.sumarDias(lunesVisto, 7); calendario(); });
+      $("ir-hoy").addEventListener("click", () => { lunesVisto = cal.lunesDe(hoyTexto()); calendario(); });
     }
+    const lunes = lunesVisto, domingo = cal.sumarDias(lunes, 6);
+    const r = await window.Cronos.db.from("sesiones").select(cal.CAMPOS_SESION)
+      .gte("fecha", lunes).lte("fecha", domingo).order("fecha").order("hora");
+    if (r.error) { $("resumen-semana").textContent = "No se ha podido cargar la semana."; return; }
+    const sesiones = r.data.filter((x) => x.fecha >= lunes && x.fecha <= domingo);
 
-    caja.append(el("p", [nombreDia(s.fecha, hoy), horaCorta(s.hora)].filter(Boolean).join(" · "), "proxima-cuando"));
-    caja.append(el("h3", s.nombre_sesion, "proxima-nombre"));
-    const tareas = s.tareas || [];
-    caja.append(el("p", [s.nombre_grupo, s.tipo_sesion, tareas.length + (tareas.length === 1 ? " tarea" : " tareas")]
-      .filter(Boolean).join(" · "), "muted"));
-
-    if (tareas.length) {
-      const lista = el("ol", null, "tareas");
-      lista.id = "proxima-tareas";
-      lista.hidden = true;
-      for (const t of tareas) {
-        const ejercicio = t.ejercicios ? t.ejercicios.nombre_ejercicio : null;
-        lista.append(el("li", [t.repeticiones ? t.repeticiones + " ×" : null, t.nombre_tarea, ejercicio && ejercicio !== t.nombre_tarea ? "(" + ejercicio + ")" : null]
-          .filter(Boolean).join(" ")));
-      }
-      const ver = el("button", "Ver sesión", "boton");
-      ver.type = "button";
-      ver.setAttribute("aria-expanded", "false");
-      ver.setAttribute("aria-controls", "proxima-tareas");
-      ver.addEventListener("click", () => {
-        const abrir = lista.hidden;
-        lista.hidden = !abrir;
-        ver.setAttribute("aria-expanded", String(abrir));
-        ver.textContent = abrir ? "Ocultar tareas" : "Ver sesión";
-      });
-      caja.append(ver, lista);
-    }
+    $("titulo-semana").textContent = "Tu semana · " + cal.rango(lunes, domingo);
+    const km = sesiones.reduce((suma, x) => suma + Number(x.volumen_km || 0), 0);
+    $("resumen-semana").textContent = sesiones.length
+      ? [sesiones.length + (sesiones.length === 1 ? " sesión" : " sesiones"), km ? cal.formatoKm(km) + " km" : null].filter(Boolean).join(" · ")
+      : "Sin sesiones esta semana";
+    $("ir-hoy").hidden = lunes === cal.lunesDe(hoyTexto());
+    cal.pintarDias($("dias"), { lunes, sesiones, tarjeta: (x) => cal.tarjetaSesion(x, { conGrupo: true }) });
   }
 
   // ---------- 3. Resumen ----------
@@ -127,11 +99,11 @@
     const d = new Date();
     const dia = calcularDia(datos.sesiones, hoy, d.getHours() * 60 + d.getMinutes());
     pintarSaludo(datos.nombre, dia, datos.nSolicitudes);
-    pintarProxima(dia, hoy, datos.nGrupos);
+    $("primer-grupo").hidden = datos.nGrupos > 0;
     pintarResumen(datos.nAtletas, dia.sesionesHoy);
     $("inicio").setAttribute("aria-busy", "false");
     return dia;
   }
 
-  window.Cronos.inicio = { calcularDia, pintar, pintarSaludo };
+  window.Cronos.inicio = { calcularDia, pintar, pintarSaludo, calendario };
 })();

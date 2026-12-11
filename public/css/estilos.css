@@ -178,10 +178,6 @@ a.chip { min-height: 44px; }
 
 .tarjeta.destacada { border: 2px solid var(--marca); }
 .sobretitulo { font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; color: var(--marca); margin-bottom: .5rem; }
-.proxima-cuando { font-size: 1.5rem; font-weight: 800; margin-bottom: .25rem; }
-.proxima-nombre { font-size: 1.2rem; margin-bottom: .25rem; }
-.destacada .boton { margin-top: .25rem; }
-.destacada .tareas { margin-top: 1rem; }
 
 .metricas { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .metrica {
