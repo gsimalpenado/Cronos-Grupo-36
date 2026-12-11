@@ -58,7 +58,7 @@
     // Las políticas RLS hacen que solo lleguen las semanas y sesiones de SU grupo.
     (async function () {
       const { db, $, abrirPanel, hoyTexto, fechaLarga, el, avisoGeneral } = window.Cronos;
-      const { sumarDias, lunesDe, rango, formatoKm, formatoDuracion, pintarDias } = window.Cronos.cal;
+      const { sumarDias, lunesDe, rango, formatoKm, pintarDias, valor, tarjetaSesion, CAMPOS_SESION } = window.Cronos.cal;
       const cuenta = await abrirPanel("atleta");
 
       let lunes = lunesDe(hoyTexto());
@@ -89,19 +89,12 @@
       $("ir-hoy").addEventListener("click", () => { lunes = lunesDe(hoyTexto()); cargarSemana(); });
       cargarSemana();
 
-      // Lee un campo de una tabla relacionada (puede venir como objeto, lista o null)
-      function valor(rel, campo) {
-        const fila = Array.isArray(rel) ? rel[0] : rel;
-        return fila ? fila[campo] : null;
-      }
-
       async function cargarSemana() {
         const domingo = sumarDias(lunes, 6);
         // Cada parámetro de una tarea está en su tabla (migración 007): llega como objeto o null
         const [ses, sem] = await Promise.all([
           db.from("sesiones")
-            .select("id_sesion, nombre_sesion, fecha, hora, tipo_sesion, volumen_km, tareas(nombre_tarea, parte_sesion, repeticiones, ejercicios(nombre_ejercicio), " +
-                    "tareas_km(km), tareas_duracion(duracion), tareas_vam(porcentaje_vam), tareas_1rm(porcentaje_1rm), tareas_descansos(duracion_descanso))")
+            .select(CAMPOS_SESION)
             .gte("fecha", lunes).lte("fecha", domingo).order("fecha").order("hora"),
           db.from("semanas").select("fecha_inicio, fecha_fin, tipo_planificacion, numero_semana").lte("fecha_inicio", domingo).gte("fecha_fin", lunes),
         ]);
@@ -119,36 +112,7 @@
         $("resumen-semana").textContent = partes.join(" · ");
         $("ir-hoy").hidden = lunes === lunesDe(hoyTexto());
 
-        pintarDias($("dias"), { lunes, sesiones, tarjeta });
-      }
-
-      // Una sesión con todas sus tareas (las de hoy, abiertas)
-      function tarjeta(x) {
-        const li = el("li");
-        const det = el("details", null, "sesion");
-        det.open = x.fecha === hoyTexto();
-        const sum = el("summary");
-        if (x.hora) sum.append(el("span", x.hora.slice(0, 5), "sesion-hora"));
-        sum.append(el("strong", x.nombre_sesion));
-        const n = (x.tareas || []).length;
-        sum.append(el("span", [n + (n === 1 ? " tarea" : " tareas"), x.tipo_sesion, x.volumen_km ? formatoKm(x.volumen_km) + " km" : null].filter(Boolean).join(" · "), "muted sesion-datos"));
-        det.append(sum);
-
-        const ol = el("ol", null, "tareas tareas-atleta");
-        for (const t of x.tareas || []) {
-          const tarea = el("li");
-          const ej = valor(t.ejercicios, "nombre_ejercicio");
-          tarea.append(el("span", [t.repeticiones ? t.repeticiones + " ×" : null, t.nombre_tarea, ej && ej !== t.nombre_tarea ? "(" + ej + ")" : null].filter(Boolean).join(" "), "tarea-nombre"));
-          const kmT = valor(t.tareas_km, "km"), vam = valor(t.tareas_vam, "porcentaje_vam"), rm = valor(t.tareas_1rm, "porcentaje_1rm");
-          const dur = formatoDuracion(valor(t.tareas_duracion, "duracion")), desc = formatoDuracion(valor(t.tareas_descansos, "duracion_descanso"));
-          const datos = [t.parte_sesion, kmT != null ? formatoKm(kmT) + " km" : null, dur, vam != null ? formatoKm(vam) + " % VAM" : null,
-                         rm != null ? formatoKm(rm) + " % 1RM" : null, desc ? "descanso " + desc : null].filter(Boolean);
-          if (datos.length) tarea.append(el("span", datos.join(" · "), "tarea-datos"));
-          ol.append(tarea);
-        }
-        det.append(ol);
-        li.append(det);
-        return li;
+        pintarDias($("dias"), { lunes, sesiones, tarjeta: (x) => tarjetaSesion(x) });
       }
     })();
   </script>

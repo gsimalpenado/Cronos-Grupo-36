@@ -100,12 +100,17 @@ with sync_playwright() as p:
     ok("13a inicio: saludo con el nombre de pila", txt(pg, "#saludo-nombre") == "Hola, Marta")
     ok("13b inicio: estado del día y aviso de 1 solicitud pendiente",
        ("Próxima hoy a las 23:58" in txt(pg, "#saludo-estado") or "en curso" in txt(pg, "#saludo-estado")) and "1 solicitud pendiente" in txt(pg, "#saludo-estado"), txt(pg, "#saludo-estado"))
-    ok("13c inicio: tarjeta de próxima sesión (cuándo, nombre, grupo y nº de tareas)",
-       "Hoy · 23:58" in txt(pg, "#proxima-contenido") and "Series 6x400" in txt(pg, "#proxima-contenido") and "Medio fondo · series · 2 tareas" in txt(pg, "#proxima-contenido"), txt(pg, "#proxima-contenido"))
-    oculto = not pg.is_visible("#proxima-tareas")
-    pg.click("#proxima-contenido >> text=Ver sesión"); pg.wait_for_timeout(100)
-    ok("13d «Ver sesión» despliega las tareas (aria-expanded)", oculto and pg.is_visible("#proxima-tareas") and "6 × 400 m (carrera)" in txt(pg, "#proxima-tareas")
-       and pg.get_attribute("#proxima-contenido button", "aria-expanded") == "true")
+    hoyE = txt(pg, "#dias .dia-hoy")
+    ok("13c inicio: calendario de la semana (7 días, sin «Próxima sesión») con la sesión de hoy, su grupo y sus tareas",
+       pg.locator("#proxima-contenido").count() == 0 and pg.locator("#dias .dia").count() == 7
+       and "Series 6x400" in hoyE and "Medio fondo · 2 tareas" in hoyE and "6 × 400 m (carrera)" in hoyE and "105 % VAM" in hoyE
+       and pg.evaluate("document.querySelector('#dias .dia-hoy details').open")
+       and txt(pg, "#titulo-semana").startswith("Tu semana · ") and txt(pg, "#resumen-semana") == "1 sesión · 6 km", hoyE)
+    pg.click("#semana-siguiente"); pg.wait_for_timeout(200)
+    vacia = txt(pg, "#resumen-semana") == "Sin sesiones esta semana" and pg.locator("#dias .dia-hoy").count() == 0 and pg.is_visible("#ir-hoy")
+    pg.click("#ir-hoy"); pg.wait_for_timeout(200)
+    ok("13d «›» pasa a la semana siguiente e «Ir a esta semana» vuelve a hoy",
+       vacia and pg.locator("#dias .dia-hoy").count() == 1 and not pg.is_visible("#ir-hoy"))
     ok("13e inicio: resumen con 2 atletas y 1 sesión hoy", txt(pg, "#metrica-atletas") == "2" and txt(pg, "#metrica-hoy") == "1" and "sesión hoy" in txt(pg, "#metrica-hoy-texto"))
     ok("13f accesos rápidos: «Programar sesión» → planificar.html y «Ver mis atletas»",
        pg.get_attribute("text=Programar sesión", "href") == "planificar.html" and pg.get_attribute("text=Ver mis atletas", "href") == "mis-atletas.html")
