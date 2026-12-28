@@ -232,9 +232,16 @@ a.chip { min-height: 44px; }
 .sesion-datos { font-size: .85rem; color: #6b2a12; }
 .sesion[open] > summary { border-bottom: 1px solid #f3c2ad; }
 .sesion .tareas { padding: .4rem .7rem .6rem 1.8rem; margin: 0; font-size: .95rem; }
-.rejilla-tarea { display: grid; gap: 1rem; }
-.elegir-parametros { border: 0; padding: 0; margin: .75rem 0 .25rem; }
-.elegir-parametros legend { font-weight: 700; margin-bottom: .4rem; padding: 0; }
+.acciones-sesion { padding: 0 .7rem .7rem; }
+.ejercicios-tarea { padding-left: 1.1rem; margin: .15rem 0 0; }
+.elegir-ejercicios, .elegir-parametros { border: 0; padding: 0; margin: 0; min-width: 0; }
+.elegir-parametros { margin: .75rem 0 .25rem; }
+.elegir-ejercicios legend, .elegir-parametros legend { font-weight: 700; margin-bottom: .4rem; padding: 0; }
+.elegir-ejercicios > .acciones { margin-top: .5rem; }
+.filas-ejercicio { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.filas-ejercicio.varios { list-style: decimal; padding-left: 1.4rem; }
+.filas-ejercicio .con-boton:has(> [hidden]) { grid-template-columns: 1fr; }
+.subir-tarea, .bajar-tarea, .quitar-ejercicio { min-width: 44px; padding-left: .6rem; padding-right: .6rem; }
 .chips-parametros { display: flex; flex-wrap: wrap; gap: .5rem; }
 .chip-param { min-height: 44px; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--linea); background: var(--tarjeta); color: var(--tinta); font: inherit; font-weight: 600; cursor: pointer; }
 .chip-param[aria-pressed="true"] { background: var(--marca); border-color: var(--marca); color: #fff; }

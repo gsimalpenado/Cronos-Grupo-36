@@ -66,8 +66,10 @@ with sync_playwright() as p:
     pg.fill("#entrar-password", "bienbien1"); pg.click("#form-entrar button[type=submit]"); pg.wait_for_url("**/atleta.html", timeout=3000); pg.wait_for_timeout(400)
     hoyA = txt(pg, "#dias .dia-hoy")
     ok("9 atleta entra → calendario con la sesión de hoy abierta y sus tareas con todos sus datos",
-       "Series 6x400" in hoyA and "105 % VAM" in hoyA and "0,4 km" in hoyA and "descanso 1:30" in hoyA and "carrera continua" in hoyA and "parte principal" in hoyA
+       "Series 6x400" in hoyA and "105 % VAM" in hoyA and "0,4 km" in hoyA and "descanso 1:30" in hoyA and "(carrera)" in hoyA and "parte principal" in hoyA
        and pg.evaluate("document.querySelector('#dias .dia-hoy details').open") and "Lucía Atleta" in txt(pg, "#usuario-nombre"), hoyA)
+    ok("9z las tareas salen en su orden, y una con varios ejercicios los enseña todos en el suyo",
+       hoyA.index("skipping + comba") < hoyA.index("400 m") and pg.locator("#dias .ejercicios-tarea > li").evaluate_all("l => l.map(x => x.firstChild.textContent)") == ["skipping", "comba"], hoyA)
     ok("9a saludo y tarjeta «Tu grupo de entrenamiento» con el grupo y su entrenador",
        txt(pg, "#saludo-nombre") == "Hola, Lucía" and txt(pg, "#grupo-nombre") == "Medio fondo"
        and txt(pg, "#grupo-entrenador") == "Entrena: Marta Entrenadora" and txt(pg, "#fecha-hoy") != "", txt(pg, ".tarjeta-grupo"))
@@ -225,7 +227,7 @@ with sync_playwright() as p:
     lista = lambda: txt(pg, "#lista-ejercicios")
     tarj = lambda nombre: pg.locator(".ejercicio", has_text=nombre)
     ok("41 catálogo: ejercicios por categoría, con indicaciones y dónde se usan",
-       txt(pg, "#cuantos") == "4 ejercicios" and "En 2 tareas" in tarj("carrera").first.inner_text() and "En 1 test" in tarj("sentadilla").inner_text()
+       txt(pg, "#cuantos") == "4 ejercicios" and "En 2 tareas" in tarj("carrera").first.inner_text() and "En 3 tareas y 1 test" in tarj("sentadilla").inner_text()
        and "Espalda neutra." in lista() and "Sin usar todavía" in tarj("skipping").inner_text() and "Sin categoría" in lista(), lista())
     ok("41a en uso no se puede borrar; sin usar, sí", tarj("sentadilla").locator("text=Borrar").count() == 0 and tarj("skipping").locator("text=Borrar").count() == 1)
     ok("41b el vídeo se abre en otra pestaña y un enlace peligroso no se enseña",
@@ -254,8 +256,8 @@ with sync_playwright() as p:
     ok("41j editar: rellena los datos y avisa de que el nombre cambia en todas partes",
        pg.input_value("#eje-nombre") == "sentadilla" and pg.input_value("#eje-indicaciones") == "Espalda neutra." and pg.is_visible("#eje-nombre-ayuda"))
     pg.fill("#eje-nombre", "sentadilla trasera"); pg.click("#guardar-ejercicio"); pg.wait_for_timeout(200)
-    ok("41k cambiar el nombre lo cambia también en las tareas que lo copiaron",
-       llamadas(pg, "update:ejercicios")[0]["nombre_ejercicio"] == "sentadilla trasera" and llamadas(pg, "update:tareas") == [{"nombre_tarea": "sentadilla trasera"}]
+    ok("41k cambiar el nombre lo cambia también en las tareas que lo copiaron (solas o con otros), y no en las que tienen nombre propio",
+       llamadas(pg, "update:ejercicios")[0]["nombre_ejercicio"] == "sentadilla trasera" and llamadas(pg, "update:tareas") == [{"nombre_tarea": "sentadilla trasera"}, {"nombre_tarea": "comba + sentadilla trasera…"}]
        and "sentadilla trasera" in lista() and pg.evaluate("document.activeElement.dataset.editar") == "e-sentadilla")
     tarj("skipping").locator("text=Editar").click(); pg.evaluate("window.__falloEjercicios = { code: '42501', message: 'row-level security' }")
     pg.fill("#eje-indicaciones", "otra cosa"); pg.fill("#eje-video", ""); pg.click("#guardar-ejercicio"); pg.wait_for_timeout(100)
@@ -278,9 +280,10 @@ with sync_playwright() as p:
     pg.goto(BASE + "ejercicios.html"); pg.wait_for_timeout(300)
     ok("41r catálogo vacío → explica cómo empezar", "Aún no tienes ejercicios" in txt(pg, "#cuantos") and not errs, str(errs))
     pg, errs = nueva(b, sesion={"user": {"id": "u-atleta", "email": "atleta@x.es"}})
-    pg.goto(BASE + "atleta.html"); pg.wait_for_selector(".como-se-hace"); pg.click(".como-se-hace summary")
+    pg.goto(BASE + "atleta.html"); pg.wait_for_selector(".como-se-hace"); como = pg.locator(".como-se-hace"); como.nth(0).locator("summary").click(); como.nth(1).locator("summary").click()
     ok("41s el atleta abre «Cómo se hace» en su tarea y ve indicaciones y vídeo (solo si el ejercicio los tiene)",
-       pg.locator(".como-se-hace").count() == 1 and "Zancada amplia." in txt(pg, ".como-se-hace") and pg.get_attribute(".como-se-hace a", "href") == "https://youtu.be/xyz" and not errs, str(errs))
+       como.count() == 2 and "Rodillas altas." in como.nth(0).inner_text() and como.nth(0).locator("a").count() == 0
+       and "Zancada amplia." in como.nth(1).inner_text() and como.nth(1).locator("a").get_attribute("href") == "https://youtu.be/xyz" and not errs, str(errs))
     pg.screenshot(path="pruebas/web/capturas/m_atleta_como_se_hace.png")
     pg.goto(BASE + "ejercicios.html"); pg.wait_for_timeout(400)
     ok("41t un atleta no puede abrir el catálogo", pg.url.endswith("atleta.html"))
@@ -347,10 +350,12 @@ with sync_playwright() as p:
     pg.locator("#lista-tareas > li:nth-child(1)").screenshot(path="pruebas/web/capturas/tarea_parametros.png"); pg.click(t1 + "summary"); pg.select_option(t1 + "[data-campo=parte]", "calentamiento")
     pg.click("#anadir-tarea"); t2 = "#lista-tareas > li:nth-child(2) "
     ok("C9 «+ Añadir tarea» añade la tarea 2 y ya se pueden quitar", "Tarea 2" in txt(pg, t2 + ".tarea-titulo") and not pg.is_disabled(t1 + ".quitar-tarea"))
-    pg.click(t2 + ".nuevo-ejercicio"); pg.fill("#eje-nombre", "Técnica A"); pg.click("#guardar-ejercicio"); pg.wait_for_timeout(200)
+    pg.click(t2 + ".nuevo-ejercicio"); pg.fill("#eje-nombre", "Técnica A"); pg.fill("#eje-video", "hola"); pg.click("#guardar-ejercicio")
+    ok("C9b un enlace que no vale → error debajo y no se crea", "enlace completo" in txt(pg, "#eje-video-error") and not llamadas(pg, "insert:ejercicios"))
+    pg.fill("#eje-video", ""); pg.select_option("#eje-categoria", "Técnica de carrera"); pg.click("#guardar-ejercicio"); pg.wait_for_timeout(200)
     nuevo = llamadas(pg, "insert:ejercicios")
-    ok("C10 «Nuevo» crea el ejercicio (a nombre del entrenador) y queda elegido en esa tarea",
-       nuevo == [{"dni_entrenador": "22222222J", "nombre_ejercicio": "Técnica A", "video_demostracion": None}]
+    ok("C10 «Crear uno nuevo» guarda el ejercicio con su categoría (a nombre del entrenador) y queda elegido en esa tarea",
+       nuevo == [{"dni_entrenador": "22222222J", "nombre_ejercicio": "Técnica A", "categoria": "Técnica de carrera", "video_demostracion": None}]
        and pg.input_value(t2 + "[data-campo=ejercicio]") == "e-nuevo" and pg.input_value(t1 + "[data-campo=ejercicio]") == "e-carrera" and not pg.is_visible("#caja-ejercicio"), str(nuevo))
     pg.click(t2 + ".chip-param[data-mostrar=repeticiones]"); pg.fill(t2 + "[data-campo=repeticiones]", "6"); pg.click(t2 + ".chip-param[data-mostrar=km]"); pg.fill(t2 + "[data-campo=km]", "0,4")
     pg.click(t2 + ".chip-param[data-mostrar=descanso]"); pg.fill(t2 + "[data-campo=descanso]", "1:75")
@@ -361,8 +366,8 @@ with sync_playwright() as p:
     r = llamadas(pg, "rpc:crear_sesion")
     esperado = {"p_sesion": {"nombre_grupo": "Medio fondo", "fecha_inicio": lunes, "tipo_planificacion": "Semana normal", "nombre_sesion": "Sesión del " + pg.evaluate("new Date().toLocaleDateString('es-ES', {weekday: 'long', day: 'numeric'})"),
                              "fecha": hoy, "hora": "18:30", "tipo_sesion": None, "volumen_km": 4.4},
-                "p_tareas": [{"nombre_tarea": "carrera", "id_ejercicio": "e-carrera", "parte_sesion": "calentamiento", "repeticiones": None, "km": 2, "porcentaje_vam": 70},
-                             {"nombre_tarea": "Técnica A", "id_ejercicio": "e-nuevo", "parte_sesion": None, "repeticiones": 6, "km": 0.4, "duracion_descanso": "00:01:30"}]}
+                "p_tareas": [{"nombre_tarea": "carrera", "ejercicios": ["e-carrera"], "parte_sesion": "calentamiento", "repeticiones": None, "km": 2, "porcentaje_vam": 70},
+                             {"nombre_tarea": "Técnica A", "ejercicios": ["e-nuevo"], "parte_sesion": None, "repeticiones": 6, "km": 0.4, "duracion_descanso": "00:01:30"}]}
     ok("C12 guarda la sesión con sus tareas de una vez (crear_sesion) y km = 2 + 6 × 0,4", r == [esperado] and not llamadas(pg, "insert:semanas"), str(r))
     ok("C13 se cierra el diálogo y avisa", not pg.is_visible("#dialogo-sesion") and "«Sesión del " in txt(pg, "#aviso-ok") and "guardada con 2 tareas" in txt(pg, "#aviso-ok"))
 
@@ -401,6 +406,72 @@ with sync_playwright() as p:
     pg.goto(BASE + "planificar.html"); pg.wait_for_timeout(500)
     ok("C20 entrenador sin grupos: le guía a crear el primero", pg.is_visible("#sin-grupos") and not pg.is_visible("#zona-plan")
        and pg.get_attribute("#sin-grupos a", "href") == "entrenador.html#titulo-nuevo-grupo" and not errs, str(errs))
+
+    # PLANIFICACIÓN: varios ejercicios por tarea, ordenar, editar y borrar sesiones
+    pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
+    pg.goto(BASE + "planificar.html"); pg.wait_for_selector("#dias .sesion")
+    lunes = pg.evaluate("Cronos.plan.lunesDe(Cronos.hoyTexto())"); hoy = pg.evaluate("Cronos.hoyTexto()")
+    auto = pg.evaluate("""() => { const e = (n, c) => ({ nombre_ejercicio: n, categoria: c }), N = Cronos.plan.nombreAutomatico;
+      return [N([e("a", "Fuerza")]), N([e("a", "Movilidad"), e("b", "Movilidad")]), N([e("a", "Fuerza"), e("b", "Core")]),
+              N([e("a", "Fuerza"), e("b", "Core"), e("c", "Core")]), N([e("a", "Sin categoría"), e("b", "Sin categoría")])]; }""")
+    ok("E1 nombre automático de la tarea: el del ejercicio, la categoría o los dos primeros", auto == ["a", "Movilidad", "a + b", "a + b…", "a + b"], str(auto))
+    oculto = pg.evaluate("Cronos.cal.tarjetaSesion({ nombre_sesion: 'x', fecha: '2026-01-01', tareas: [{ orden: 1, nombre_tarea: 'T', tareas_ejercicios: [{ orden: 1, ejercicios: null }] }] }).textContent")
+    ok("E1b una tarea con un ejercicio que no puede ver esta cuenta se enseña igual", "T" in oculto, oculto)
+    pg.click("#dias .sesion summary"); botones = pg.locator("#dias .acciones-sesion button")
+    ok("E2 cada sesión tiene «Editar» y «Borrar»", botones.all_inner_texts() == ["Editar", "Borrar"] and botones.nth(0).get_attribute("aria-label") == "Editar Series 6x400")
+    pg.screenshot(path="pruebas/web/capturas/m_sesion_acciones.png")
+    botones.nth(0).click()
+    T = lambda n: "#lista-tareas > li:nth-child(%d) " % n
+    val = lambda n, c: pg.input_value(T(n) + "[data-campo=%s]" % c)
+    ejs = lambda n: pg.eval_on_selector_all(T(n) + "[data-campo=ejercicio]", "l => l.map(s => s.value)")
+    ok("E3 editar: rellena el día, la hora, el tipo y las tareas en su orden",
+       txt(pg, "#titulo-sesion") == "Editar sesión" and [pg.input_value(s) for s in ("#ses-fecha", "#ses-hora", "#ses-tipo")] == [hoy, "23:58", "series"]
+       and pg.locator("#lista-tareas > li").count() == 2 and ejs(1) == ["e-skipping", "e-comba"] and ejs(2) == ["e-carrera"])
+    ok("E4 y los datos de cada tarea, como los escribiría el entrenador",
+       [val(1, "km"), val(1, "vam"), val(1, "parte")] == ["2", "70", "calentamiento"] and [val(2, c) for c in ("repeticiones", "km", "vam", "descanso", "nombre")] == ["6", "0,4", "105", "1:30", "400 m"]
+       and not pg.is_visible(T(1) + "[data-campo=descanso]") and pg.get_attribute(T(2) + "[data-mostrar=descanso]", "aria-pressed") == "true")
+    ok("E5 un nombre automático no se escribe: se ve como sugerencia", val(1, "nombre") == "" and "skipping + comba" in pg.get_attribute(T(1) + "[data-campo=nombre]", "placeholder"))
+    pg.locator("#lista-tareas > li:nth-child(1)").screenshot(path="pruebas/web/capturas/m_tarea_varios.png")
+    pg.click(T(1) + ".otro-ejercicio"); pg.select_option(T(1) + "li:nth-child(3) select", "e-comba"); pg.click("#guardar-sesion")
+    ok("E6 un ejercicio repetido en la misma tarea → error y no guarda", "ya está en la tarea" in txt(pg, T(1) + "[data-error=ejercicio]")
+       and pg.evaluate("document.activeElement.getAttribute('aria-label')") == "Ejercicio 3" and not llamadas(pg, "rpc:editar_sesion"))
+    pg.select_option(T(1) + "li:nth-child(3) select", "e-sentadilla")
+    ok("E7 al cambiarlo se va el error y la sugerencia de nombre", txt(pg, T(1) + "[data-error=ejercicio]") == "" and "skipping + comba…" in pg.get_attribute(T(1) + "[data-campo=nombre]", "placeholder"))
+    pg.click(T(1) + "li:nth-child(2) .quitar-ejercicio"); quedan = ejs(1)
+    ok("E8 «✕» quita un ejercicio y el teclado sigue en la tarea", quedan == ["e-skipping", "e-sentadilla"] and pg.evaluate("document.activeElement.dataset.campo") == "ejercicio")
+    pg.click(T(2) + ".subir-tarea")
+    ok("E9 «↑» sube la tarea; arriba del todo se apaga y el foco pasa a «↓»", ejs(1) == ["e-carrera"] and txt(pg, T(1) + ".tarea-titulo") == "Tarea 1"
+       and pg.is_disabled(T(1) + ".subir-tarea") and pg.evaluate("document.activeElement.getAttribute('aria-label')") == "Bajar la tarea 1")
+    pequenos = pg.evaluate("""[...document.querySelectorAll('#dialogo-sesion button, #dialogo-sesion summary, #dialogo-sesion input, #dialogo-sesion select')].filter(e => e.offsetParent && (e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().width < 44)).map(e => e.id || e.textContent.trim())""")
+    ok("E10 en el móvil todo se puede pulsar con el dedo y nada se sale", not pequenos and pg.evaluate("(d => d.scrollWidth <= d.clientWidth)(document.getElementById('dialogo-sesion'))"), str(pequenos))
+    pg.click("#anadir-tarea"); pg.select_option(T(3) + "select", "e-comba")
+    pg.evaluate("window.__falloEditar = { code: 'P0001', message: 'CRONOS_TAREA_NO_ENCONTRADA' }"); pg.click("#guardar-sesion"); pg.wait_for_timeout(100)
+    ok("E11 si la sesión ha cambiado mientras tanto → aviso y no se pierde lo escrito", "Recarga la página" in txt(pg, "#sesion-error") and pg.is_visible("#dialogo-sesion") and txt(pg, "#guardar-sesion") == "Guardar cambios")
+    pg.evaluate("window.__falloEditar = null; window.__llamadas.length = 0"); pg.click("#guardar-sesion"); pg.wait_for_timeout(300)
+    r = llamadas(pg, "rpc:editar_sesion")
+    esperado = {"p_id_sesion": "s1", "p_sesion": {"nombre_grupo": "Medio fondo", "fecha_inicio": lunes, "tipo_planificacion": "Semana normal", "nombre_sesion": "Series 6x400", "fecha": hoy, "hora": "23:58", "tipo_sesion": "series", "volumen_km": 4.4},
+                "p_tareas": [{"id_tarea": "t2", "nombre_tarea": "400 m", "ejercicios": ["e-carrera"], "parte_sesion": "parte principal", "repeticiones": 6, "km": 0.4, "porcentaje_vam": 105, "duracion_descanso": "00:01:30"},
+                             {"id_tarea": "t1", "nombre_tarea": "skipping + sentadilla", "ejercicios": ["e-skipping", "e-sentadilla"], "parte_sesion": "calentamiento", "repeticiones": None, "km": 2, "porcentaje_vam": 70},
+                             {"nombre_tarea": "comba", "ejercicios": ["e-comba"], "parte_sesion": None, "repeticiones": None}]}
+    ok("E12 guarda todo junto con editar_sesion: las tareas de antes conservan su id y la sesión su nombre propio", r == [esperado] and not llamadas(pg, "rpc:crear_sesion"), str(r))
+    ok("E13 avisa y deja el teclado en ese día", "actualizada con 3 tareas" in txt(pg, "#aviso-ok") and pg.evaluate("document.activeElement.dataset.anadir") == hoy)
+    pg.click("#dias .sesion summary"); botones.nth(0).click(); pg.fill("#ses-fecha", ""); pg.click("#guardar-sesion")
+    ok("E14 sin día → error debajo del campo", "Elige el día" in txt(pg, "#ses-fecha-error") and pg.evaluate("document.activeElement.id") == "ses-fecha")
+    otro = pg.evaluate("Cronos.plan.sumarDias('%s', 8)" % lunes); pg.fill("#ses-fecha", otro); pg.click("#guardar-sesion"); pg.wait_for_timeout(300)
+    r = llamadas(pg, "rpc:editar_sesion")[-1]["p_sesion"]
+    ok("E15 pasarla a otra semana la crea si hace falta, y el calendario va a ella",
+       r["fecha"] == otro and r["fecha_inicio"] == pg.evaluate("Cronos.plan.sumarDias('%s', 7)" % lunes) and len(llamadas(pg, "insert:semanas")) == 1
+       and "Series 6x400" in txt(pg, "#dias .dia:nth-child(2)"), str(r))
+    pg.click("#dias .sesion summary"); borrar = botones.nth(1); borrar.click(); una = llamadas(pg, "delete:sesiones")
+    ok("E16 borrar pide una segunda pulsación", not una and txt(pg, "#dias .acciones-sesion button:nth-child(2)") == "Pulsa otra vez")
+    pg.evaluate("window.__sesionAjena = true"); borrar.click(); pg.wait_for_timeout(100)
+    ok("E17 si no se ha borrado de verdad, lo dice", "No se ha podido borrar" in txt(pg, "#aviso-general") and "Series 6x400" in txt(pg, "#dias"))
+    pg.evaluate("window.__sesionAjena = false"); borrar.click(); pg.wait_for_timeout(200)
+    ok("E18 borrada: desaparece del calendario y avisa", "Series 6x400" not in txt(pg, "#dias") and "borrada, con sus tareas" in txt(pg, "#aviso-ok") and pg.evaluate("document.activeElement.dataset.anadir") == otro)
+    ok("E19 sin errores de JavaScript (editar)", not errs, str(errs))
+    pg, errs = nueva(b, movil=False, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
+    pg.goto(BASE + "planificar.html"); pg.wait_for_selector("#dias .sesion"); pg.click("#dias .sesion summary")
+    pg.screenshot(path="pruebas/web/capturas/pc_sesion_acciones.png"); pg.click("#dias .acciones-sesion button"); pg.screenshot(path="pruebas/web/capturas/pc_editar_sesion.png")
 
     # DOBLE ROL, PENDIENTE, MENOR
     pg, errs = nueva(b, sesion={"user": {"id": "u-doble", "email": "doble@x.es"}})

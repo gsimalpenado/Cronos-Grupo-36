@@ -21,7 +21,7 @@
   <main id="contenido" class="ancho" hidden>
     <p><a href="entrenador.html">← Volver al inicio</a></p>
     <h1>Planificación</h1>
-    <p class="muted">Elige el grupo, muévete por las semanas y pulsa <strong>«+»</strong> en un día para añadirle una sesión.</p>
+    <p class="muted">Elige el grupo, muévete por las semanas y pulsa <strong>«+»</strong> en un día para añadirle una sesión. Abre una sesión para editarla o borrarla.</p>
     <p id="aviso-general" class="aviso error" role="alert" hidden></p>
     <p id="aviso-ok" class="aviso ok" role="status" hidden></p>
 
@@ -53,11 +53,17 @@
     </div>
   </main>
 
-  <!-- 3. Nueva sesión con sus tareas -->
+  <!-- 3. Nueva sesión, o editar una, con sus tareas -->
   <dialog id="dialogo-sesion" aria-labelledby="titulo-sesion">
     <form id="form-sesion" class="formulario" novalidate>
       <h2 id="titulo-sesion">Nueva sesión</h2>
       <p id="sesion-semana" class="muted sin-margen"></p>
+      <!-- Al editar se puede cambiar de día; al crear, el día es el del «+» que se ha pulsado -->
+      <div id="campo-fecha" class="campo" hidden>
+        <label for="ses-fecha">Día</label>
+        <input type="date" id="ses-fecha" aria-describedby="ses-fecha-error">
+        <p id="ses-fecha-error" class="error-campo"></p>
+      </div>
       <div class="rejilla-2">
         <div class="campo">
           <label for="ses-hora">Hora (opcional)</label>
@@ -75,7 +81,7 @@
 
       <fieldset class="tareas-form">
         <legend>Tareas</legend>
-        <p class="ayuda">Toda sesión necesita al menos una tarea. Los km de la sesión se calculan solos con los de sus tareas.</p>
+        <p class="ayuda">Toda sesión necesita al menos una tarea. Tus atletas las ven en este orden. Los km de la sesión se calculan solos con los de sus tareas.</p>
         <p id="tareas-error" class="error-campo" role="alert"></p>
         <ol id="lista-tareas" class="lista-tareas"></ol>
         <button type="button" id="anadir-tarea" class="boton secundario">+ Añadir tarea</button>
@@ -90,8 +96,13 @@
           <p id="eje-nombre-error" class="error-campo"></p>
         </div>
         <div class="campo">
+          <label for="eje-categoria">Categoría</label>
+          <select id="eje-categoria"></select>
+        </div>
+        <div class="campo">
           <label for="eje-video">Vídeo o demostración (enlace, opcional)</label>
-          <input type="text" id="eje-video" inputmode="url" placeholder="https://…">
+          <input type="text" id="eje-video" inputmode="url" placeholder="https://…" aria-describedby="eje-video-error">
+          <p id="eje-video-error" class="error-campo"></p>
         </div>
         <div class="botones">
           <button type="button" id="guardar-ejercicio" class="boton">Añadir ejercicio</button>
@@ -112,18 +123,22 @@
     <li class="tarea-form">
       <div class="fila-titulo">
         <h3 class="tarea-titulo">Tarea</h3>
-        <button type="button" class="boton secundario pequeno quitar-tarea">Quitar</button>
-      </div>
-      <div class="rejilla-tarea">
-        <div class="campo">
-          <label data-para="ejercicio">Ejercicio</label>
-          <div class="con-boton">
-            <select data-campo="ejercicio" required></select>
-            <button type="button" class="boton secundario pequeno nuevo-ejercicio">Nuevo</button>
-          </div>
-          <p class="error-campo" data-error="ejercicio"></p>
+        <div class="acciones">
+          <button type="button" class="boton secundario pequeno subir-tarea">↑</button>
+          <button type="button" class="boton secundario pequeno bajar-tarea">↓</button>
+          <button type="button" class="boton secundario pequeno quitar-tarea">Quitar</button>
         </div>
       </div>
+      <!-- Uno o varios ejercicios, en el orden en que se hacen (las filas las pone JavaScript) -->
+      <fieldset class="elegir-ejercicios">
+        <legend>Ejercicios</legend>
+        <ol class="filas-ejercicio"></ol>
+        <p class="error-campo" data-error="ejercicio"></p>
+        <div class="acciones">
+          <button type="button" class="boton secundario pequeno otro-ejercicio">+ Otro ejercicio</button>
+          <button type="button" class="boton secundario pequeno nuevo-ejercicio">Crear uno nuevo</button>
+        </div>
+      </fieldset>
       <!-- Selección de parámetros: se marca qué datos lleva la tarea y solo salen esos campos -->
       <fieldset class="elegir-parametros">
         <legend>¿Qué datos lleva?</legend>

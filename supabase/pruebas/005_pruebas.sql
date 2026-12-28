@@ -142,8 +142,10 @@ insert into competiciones (dni_entrenador, nombre_competicion, temporada) values
 insert into semanas values ('2026-12-07', 'normal', 'PRUEBA5 Grupo A', 30, 1, date '2026-12-07' + 6);
 insert into sesiones (id_sesion, nombre_sesion, fecha_inicio, tipo_planificacion, nombre_grupo)
   values ('a5a5a5a5-0000-0000-0000-000000000001', 'Rodaje', '2026-12-07', 'normal', 'PRUEBA5 Grupo A');
-insert into tareas (nombre_tarea, id_ejercicio, id_sesion)
-  select 'Calentamiento', id_ejercicio, 'a5a5a5a5-0000-0000-0000-000000000001' from ejercicios where nombre_ejercicio = 'Carrera';
+insert into tareas (id_tarea, nombre_tarea, id_sesion, orden)
+  values ('c5c5c5c5-0000-0000-0000-000000000001', 'Calentamiento', 'a5a5a5a5-0000-0000-0000-000000000001', 1);
+insert into tareas_ejercicios (id_tarea, id_ejercicio, orden)
+  select 'c5c5c5c5-0000-0000-0000-000000000001', id_ejercicio, 1 from ejercicios where nombre_ejercicio = 'Carrera';
 insert into parametros_espaciales values (0.4);
 reset role;
 -- Guardamos el id del ejercicio de ent_a para intentar usarlo desde ent_b
@@ -169,9 +171,11 @@ do $$ begin
   insert into semanas values ('2026-12-07', 'normal', 'PRUEBA5 Grupo B', 20, 1, date '2026-12-07' + 6);
   insert into sesiones (id_sesion, nombre_sesion, fecha_inicio, tipo_planificacion, nombre_grupo)
     values ('b5b5b5b5-0000-0000-0000-000000000001', 'Series', '2026-12-07', 'normal', 'PRUEBA5 Grupo B');
+  insert into tareas (id_tarea, nombre_tarea, id_sesion, orden)
+    values ('c5c5c5c5-0000-0000-0000-000000000002', 'Robada', 'b5b5b5b5-0000-0000-0000-000000000001', 1);
   begin
-    insert into tareas (nombre_tarea, id_ejercicio, id_sesion)
-      values ('Robada', (select id_ejercicio from ejercicio_de_a), 'b5b5b5b5-0000-0000-0000-000000000001');
+    insert into tareas_ejercicios (id_tarea, id_ejercicio, orden)
+      values ('c5c5c5c5-0000-0000-0000-000000000002', (select id_ejercicio from ejercicio_de_a), 1);
     raise exception 'ent_b usó un ejercicio de ent_a';
   exception when insufficient_privilege then null; end;
   raise notice 'OK 8: un entrenador no puede usar en sus tareas un ejercicio de otro';

@@ -67,5 +67,22 @@
     } catch { return undefined; }
   }
 
-  Object.assign(window.Cronos, { abrirPanel, hoyTexto, fechaLarga, el, enlaceWeb });
+  // Categorías de los ejercicios: las mismas que acepta la base de datos
+  // (migración 010), en el orden en que se enseñan
+  const SIN_CATEGORIA = "Sin categoría";
+  const CATEGORIAS = ["Carrera", "Técnica de carrera", "Movilidad", "Estiramientos", "Fuerza", "Core", "Pliometría", "Readaptación", SIN_CATEGORIA];
+
+  // Los botones «Borrar» piden una segunda pulsación, porque no se puede
+  // deshacer. Devuelve true solo en la segunda (hay 4 segundos para darla).
+  function confirmado(boton, que) {
+    if (boton.dataset.confirmar === "1") return true;
+    const texto = boton.textContent, etiqueta = boton.getAttribute("aria-label");
+    boton.dataset.confirmar = "1";
+    boton.textContent = "Pulsa otra vez";
+    boton.setAttribute("aria-label", "Pulsa otra vez para borrar " + que);
+    setTimeout(() => { boton.dataset.confirmar = ""; boton.textContent = texto; boton.setAttribute("aria-label", etiqueta); }, 4000);
+    return false;
+  }
+
+  Object.assign(window.Cronos, { abrirPanel, hoyTexto, fechaLarga, el, enlaceWeb, CATEGORIAS, SIN_CATEGORIA, confirmado });
 })();

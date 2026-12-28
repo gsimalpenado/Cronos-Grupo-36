@@ -18,17 +18,17 @@ El atleta ve un **calendario de la semana**, igual que el del entrenador en
 - Botones **‹ ›** para ir a la semana anterior o siguiente, e «Ir a esta semana».
 - Los 7 días (lunes a domingo). Hoy va resaltado. Cada sesión se abre y muestra
   sus tareas con todos sus datos: repeticiones, ejercicio, parte de la sesión,
-  km, duración, % VAM, % 1RM y descanso. Las de hoy salen abiertas.
-
-- En cada tarea, **«Cómo se hace»** abre las indicaciones y el vídeo del ejercicio,
-  si los tiene (ver `docs/ejercicios.md`).
+  km, duración, % VAM, % 1RM y descanso, en el orden que ha puesto el entrenador.
+  Si una tarea tiene varios ejercicios, salen todos debajo. Las de hoy salen abiertas.
+- **«Cómo se hace»** abre las indicaciones y el vídeo de cada ejercicio, si los tiene
+  (ver `docs/ejercicios.md`).
 - Debajo, **«Tus tests»**: su última VAM, su último 1RM de cada ejercicio y el
   historial (ver `docs/tests.md`).
 
 ## De dónde salen los datos
 
 Solo lecturas (`select`): `tests_vam` y `tests_1rm`, `atletas` (su grupo), `semanas` y `sesiones` con sus
-`tareas` y las tablas de parámetros (`tareas_km`, `tareas_duracion`,
+`tareas`, sus ejercicios (`tareas_ejercicios`) y las tablas de parámetros (`tareas_km`, `tareas_duracion`,
 `tareas_vam`, `tareas_1rm`, `tareas_descansos`). **No filtramos por grupo en la
 página**: las políticas RLS (migración 004) ya hacen que el atleta solo reciba
 lo de su grupo.
@@ -36,8 +36,9 @@ lo de su grupo.
 ## Código compartido
 
 `js/calendario.js` tiene las fechas (`lunesDe`, `sumarDias`, `rango`…) y el
-dibujo de los 7 días (`Cronos.cal.pintarDias`). Lo usan **las dos** páginas:
-cada una solo decide cómo se ve una sesión y si hay botón «+».
+dibujo de los 7 días (`Cronos.cal.pintarDias`). Lo usan el panel del atleta,
+el inicio del entrenador y Planificación: cada uno decide si hay botón «+» y si las
+sesiones se pueden editar.
 
 ## Cómo comprobarlo
 

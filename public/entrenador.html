@@ -131,8 +131,8 @@
           db.from("sesiones").select("nombre_sesion, fecha, hora, tipo_sesion, nombre_grupo")
             .gte("fecha", lunes).lte("fecha", domingo).order("fecha").order("hora"),
           db.from("atletas").select("nombre_grupo"),
-          // Para el inicio: sesiones de hoy en adelante, con sus tareas
-          db.from("sesiones").select("id_sesion, nombre_sesion, fecha, hora, tipo_sesion, nombre_grupo, tareas(nombre_tarea, repeticiones, ejercicios(nombre_ejercicio))")
+          // Para el inicio: sesiones de hoy en adelante
+          db.from("sesiones").select("id_sesion, nombre_sesion, fecha, hora, tipo_sesion, nombre_grupo")
             .gte("fecha", hoyTexto()).order("fecha").order("hora", { nullsFirst: false }).limit(30),
         ]);
         const error = grupos.error || sesiones.error || atletas.error || proximas.error;

@@ -8,11 +8,7 @@
 // borrar: lo impide la base de datos (claves ajenas "on delete restrict").
 // =====================================================================
 (function () {
-  const { db, $, el, abrirPanel, avisoGeneral, enlaceWeb } = window.Cronos;
-
-  // Las mismas que acepta la base de datos (migración 010), en el orden en que se enseñan
-  const SIN_CATEGORIA = "Sin categoría";
-  const CATEGORIAS = ["Carrera", "Técnica de carrera", "Movilidad", "Estiramientos", "Fuerza", "Core", "Pliometría", "Readaptación", SIN_CATEGORIA];
+  const { db, $, el, abrirPanel, avisoGeneral, enlaceWeb, CATEGORIAS, SIN_CATEGORIA, confirmado } = window.Cronos;
 
   const estado = { dni: null, ejercicios: [], categoria: "", editando: null };
 
@@ -28,8 +24,15 @@
   // "En 3 tareas y 1 test" · "" si no se usa
   function uso(e) {
     const contar = (n, uno, varios) => (n ? n + " " + (n === 1 ? uno : varios) : null);
-    const partes = [contar((e.tareas || []).length, "tarea", "tareas"), contar((e.tests_1rm || []).length, "test", "tests")].filter(Boolean);
+    const partes = [contar((e.tareas_ejercicios || []).length, "tarea", "tareas"), contar((e.tests_1rm || []).length, "test", "tests")].filter(Boolean);
     return partes.length ? "En " + partes.join(" y ") : "";
+  }
+
+  // Una tarea sin nombre propio lo toma de sus ejercicios («carrera», «carrera + comba…»).
+  // Al cambiar el nombre de un ejercicio, este es el que le toca ahora a la tarea.
+  function renombrar(nombreTarea, antes, despues) {
+    if (nombreTarea === antes) return despues;
+    return nombreTarea.split(" + ").map((p) => (p === antes ? despues : p === antes + "…" ? despues + "…" : p)).join(" + ");
   }
 
   function mostrarOk(texto) {
@@ -47,9 +50,9 @@
   // Cargar y pintar
   // ---------------------------------------------------------------
   async function cargar() {
-    // Con cada ejercicio vienen las tareas y los tests que lo usan (solo sus ids, para contarlos)
+    // Con cada ejercicio vienen las tareas y los tests que lo usan
     const { data, error } = await db.from("ejercicios")
-      .select("id_ejercicio, nombre_ejercicio, categoria, indicaciones, video_demostracion, tareas(id_tarea), tests_1rm(id_test_1rm)")
+      .select("id_ejercicio, nombre_ejercicio, categoria, indicaciones, video_demostracion, tareas_ejercicios(tareas(id_tarea, nombre_tarea)), tests_1rm(id_test_1rm)")
       .eq("dni_entrenador", estado.dni).order("nombre_ejercicio");
     if (error) { avisoGeneral("No se ha podido cargar tu catálogo: " + error.message); return false; }
     estado.ejercicios = data.sort((a, b) => a.nombre_ejercicio.localeCompare(b.nombre_ejercicio, "es"));
@@ -170,8 +173,10 @@
     // Las tareas sin nombre propio copiaron el del ejercicio al crearse: se cambia también en ellas
     let errorTareas = null;
     if (!error && data.length && previo && previo.nombre_ejercicio !== nombre) {
-      errorTareas = (await db.from("tareas").update({ nombre_tarea: nombre })
-        .eq("id_ejercicio", previo.id_ejercicio).eq("nombre_tarea", previo.nombre_ejercicio)).error;
+      for (const { tareas: t } of previo.tareas_ejercicios || []) {
+        const nuevo = renombrar(t.nombre_tarea, previo.nombre_ejercicio, nombre);
+        if (nuevo !== t.nombre_tarea) errorTareas = (await db.from("tareas").update({ nombre_tarea: nuevo }).eq("id_tarea", t.id_tarea)).error || errorTareas;
+      }
     }
     boton.disabled = false; boton.textContent = "Guardar";
     if (error || !data.length) {
@@ -197,14 +202,7 @@
   // Borrar: pide una segunda pulsación, porque no se puede deshacer
   // ---------------------------------------------------------------
   async function borrarEjercicio(boton, e) {
-    if (boton.dataset.confirmar !== "1") {
-      const etiqueta = boton.getAttribute("aria-label");
-      boton.dataset.confirmar = "1";
-      boton.textContent = "Pulsa otra vez";
-      boton.setAttribute("aria-label", "Pulsa otra vez para borrar " + e.nombre_ejercicio);
-      setTimeout(() => { boton.dataset.confirmar = ""; boton.textContent = "Borrar"; boton.setAttribute("aria-label", etiqueta); }, 4000);
-      return;
-    }
+    if (!confirmado(boton, e.nombre_ejercicio)) return;
     boton.disabled = true;
     const { data, error } = await db.from("ejercicios").delete().eq("id_ejercicio", e.id_ejercicio).select("id_ejercicio");
     if (error || !data.length) {
@@ -237,6 +235,6 @@
     pintar();
   }
 
-  window.Cronos.ejercicios = { filtrar, uso, CATEGORIAS };
+  window.Cronos.ejercicios = { filtrar, uso, renombrar };
   iniciar();
 })();

@@ -69,9 +69,12 @@ insert into sesiones (id_sesion, nombre_sesion, fecha_inicio, tipo_planificacion
 insert into ejercicios (id_ejercicio, dni_entrenador, nombre_ejercicio) values
   ('eeeeeeee-0000-0000-0000-00000000000a', '90000002W', 'PRUEBA carrera'),
   ('eeeeeeee-0000-0000-0000-00000000000b', '90000003A', 'PRUEBA carrera');
-insert into tareas (id_tarea, nombre_tarea, id_ejercicio, id_sesion) values
-  ('aaaaaaaa-0000-0000-0000-0000000000a1', 'Calentamiento', 'eeeeeeee-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001'),
-  ('bbbbbbbb-0000-0000-0000-0000000000b1', 'Calentamiento', 'eeeeeeee-0000-0000-0000-00000000000b', 'bbbbbbbb-0000-0000-0000-000000000001');
+insert into tareas (id_tarea, nombre_tarea, id_sesion, orden) values
+  ('aaaaaaaa-0000-0000-0000-0000000000a1', 'Calentamiento', 'aaaaaaaa-0000-0000-0000-000000000001', 1),
+  ('bbbbbbbb-0000-0000-0000-0000000000b1', 'Calentamiento', 'bbbbbbbb-0000-0000-0000-000000000001', 1);
+insert into tareas_ejercicios (id_tarea, id_ejercicio, orden) values
+  ('aaaaaaaa-0000-0000-0000-0000000000a1', 'eeeeeeee-0000-0000-0000-00000000000a', 1),
+  ('bbbbbbbb-0000-0000-0000-0000000000b1', 'eeeeeeee-0000-0000-0000-00000000000b', 1);
 insert into tests_vam (dni_atleta, velocidad_ultimo_nivel) values ('90000004G', 17), ('90000005M', 16), ('90000006Y', 18);
 insert into competiciones (dni_entrenador, nombre_competicion, temporada) values ('90000002W', 'PRUEBA Cross', '2026');
 
@@ -129,8 +132,8 @@ do $$ begin
   insert into semanas values ('2026-12-14', 'normal', 'PRUEBA Grupo A', 45, 1, date '2026-12-14' + 6);
   insert into sesiones (nombre_sesion, fecha_inicio, tipo_planificacion, nombre_grupo)
     values ('Series A', '2026-12-14', 'normal', 'PRUEBA Grupo A');
-  insert into tareas (nombre_tarea, id_ejercicio, id_sesion)
-    values ('Vuelta a la calma', 'eeeeeeee-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001');
+  insert into tareas (nombre_tarea, id_sesion, orden)
+    values ('Vuelta a la calma', 'aaaaaaaa-0000-0000-0000-000000000001', 2);
   insert into tests_vam (dni_atleta, velocidad_ultimo_nivel) values ('90000005M', 16.5);
   insert into ejercicios (dni_entrenador, nombre_ejercicio) values ('90000002W', 'PRUEBA sentadilla');
   insert into grupos_entrenamiento (nombre_grupo, dni_entrenador) values ('PRUEBA Grupo A2', '90000002W');
@@ -140,8 +143,8 @@ do $$ begin
     raise exception 'creó una semana en el grupo B';
   exception when insufficient_privilege then null; end;
   begin
-    insert into tareas (nombre_tarea, id_ejercicio, id_sesion)
-      values ('Intrusa', 'eeeeeeee-0000-0000-0000-00000000000a', 'bbbbbbbb-0000-0000-0000-000000000001');
+    insert into tareas (nombre_tarea, id_sesion, orden)
+      values ('Intrusa', 'bbbbbbbb-0000-0000-0000-000000000001', 2);
     raise exception 'creó una tarea en una sesión del grupo B';
   exception when insufficient_privilege then null; end;
   begin

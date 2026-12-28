@@ -2,21 +2,24 @@
 // PLANIFICACIÓN (planificar.html) · issues #27 y #32
 // Calendario semanal: el entrenador elige un grupo, se mueve por las
 // semanas (lunes a domingo) y pulsa «+» en un día para añadir una SESIÓN
-// con sus TAREAS. Sigue el diagrama: Grupo → Semana → Sesión → Tarea.
+// con sus TAREAS. Cada sesión se puede editar o borrar.
+// Sigue el diagrama: Grupo → Semana → Sesión → Tarea → Ejercicios.
 //
 //   · Semana: se crea SOLA al guardar la primera sesión de esas fechas
 //     (lunes a domingo, «Semana normal») y todos los atletas del grupo
 //     la siguen ("atletas_semanas", rombo Sigue).
-//   · Sesión: SIEMPRE con la función crear_sesion (migración 009), que
-//     guarda la sesión y sus tareas juntas (regla de la 007).
-//   · Ejercicio nuevo: se crea desde la propia tarea («Nuevo»).
+//   · Sesión: SIEMPRE con las funciones crear_sesion y editar_sesion
+//     (migración 011), que guardan la sesión y sus tareas juntas.
+//   · Tarea: uno o varios ejercicios, en orden (tabla "tareas_ejercicios").
+//   · Ejercicio nuevo: se crea desde la propia tarea («Crear uno nuevo»).
 //
 // Datos ajenos siempre con textContent (función el), nunca con innerHTML.
 // =====================================================================
 (function () {
-  const { db, $, el, abrirPanel, avisoGeneral, hoyTexto } = window.Cronos;
-  // Fechas y dibujo de los 7 días: comunes con la vista del atleta (js/calendario.js)
-  const { sumarDias, lunesDe, rango, nombreDia, formatoKm, pintarDias } = window.Cronos.cal;
+  const { db, $, el, abrirPanel, avisoGeneral, hoyTexto, enlaceWeb, confirmado, CATEGORIAS, SIN_CATEGORIA } = window.Cronos;
+  // Fechas y dibujo de los días y las sesiones: comunes con la vista del atleta (js/calendario.js)
+  const { sumarDias, lunesDe, rango, nombreDia, formatoKm, formatoDuracion, pintarDias,
+          valor, tareasDe, ejerciciosDe, tarjetaSesion, CAMPOS_SESION } = window.Cronos.cal;
   const TIPO_POR_DEFECTO = "Semana normal";
 
   // ---------------------------------------------------------------
@@ -66,11 +69,26 @@
     return Math.round(conKm.reduce((s, t) => s + t.km * (t.repeticiones || 1), 0) * 1000) / 1000;
   }
 
+  // Nombre de una tarea sin nombre propio, según sus ejercicios (como en el artefacto):
+  //   uno → el suyo · varios de la misma categoría → la categoría ("Movilidad")
+  //   varios distintos → "carrera + comba" (y "…" si son más de dos)
+  function nombreAutomatico(ejercicios) {
+    if (ejercicios.length === 1) return ejercicios[0].nombre_ejercicio;
+    const categorias = [...new Set(ejercicios.map((e) => e.categoria))];
+    if (categorias.length === 1 && categorias[0] !== SIN_CATEGORIA) return categorias[0];
+    return ejercicios.slice(0, 2).map((e) => e.nombre_ejercicio).join(" + ") + (ejercicios.length > 2 ? "…" : "");
+  }
+
+  // Las sesiones no se nombran a mano: "Sesión del jueves 10"
+  const nombreSesion = (fecha) => "Sesión del " + nombreDia(fecha);
+
   // Error de Supabase → frase en español para el entrenador
   function mensajeError(error) {
     const m = (error && (error.message || String(error))) || "";
     if (error && error.code === "23505") return "Ya existe: hay otra con los mismos datos.";
     if (m.includes("CRONOS_SESION_SIN_TAREAS")) return "Añade al menos una tarea a la sesión.";
+    if (m.includes("CRONOS_TAREA_SIN_EJERCICIOS")) return "Elige al menos un ejercicio en cada tarea.";
+    if (m.includes("NO_ENCONTRADA")) return "Esta sesión ha cambiado o ya no existe. Recarga la página y vuelve a probar.";
     if ((error && error.code === "42501") || m.includes("row-level security")) return "No tienes permiso para guardar esto en este grupo.";
     if (error && error.code === "23514") return "Algún dato no es válido (por ejemplo, un número negativo).";
     return "No se ha podido guardar: " + m;
@@ -80,7 +98,7 @@
   // Estado de la pantalla
   // ---------------------------------------------------------------
   const estado = { cuenta: null, grupos: [], semanas: [], sesiones: [], ejercicios: [], atletas: [],
-                   grupo: null, lunes: lunesDe(hoyTexto()), dia: null, tareaDestino: null };
+                   grupo: null, lunes: lunesDe(hoyTexto()), editando: null, tareaDestino: null };
   let contadorTareas = 0;
 
   function mostrarOk(texto) {
@@ -108,10 +126,8 @@
     const [grupos, semanas, sesiones, ejercicios, atletas] = await Promise.all([
       db.from("grupos_entrenamiento").select("nombre_grupo").order("nombre_grupo"),
       db.from("semanas").select("fecha_inicio, tipo_planificacion, nombre_grupo, volumen_km, numero_semana, fecha_fin").order("fecha_inicio"),
-      db.from("sesiones").select("id_sesion, nombre_sesion, fecha, hora, tipo_sesion, volumen_km, fecha_inicio, tipo_planificacion, nombre_grupo, " +
-                                 "tareas(nombre_tarea, repeticiones, parte_sesion, ejercicios(nombre_ejercicio))")
-        .order("fecha").order("hora"),
-      db.from("ejercicios").select("id_ejercicio, nombre_ejercicio").eq("dni_entrenador", estado.cuenta.perfil.dni).order("nombre_ejercicio"),
+      db.from("sesiones").select(CAMPOS_SESION + ", fecha_inicio, tipo_planificacion").order("fecha").order("hora"),
+      db.from("ejercicios").select("id_ejercicio, nombre_ejercicio, categoria").eq("dni_entrenador", estado.cuenta.perfil.dni).order("nombre_ejercicio"),
       db.from("atletas").select("dni_atleta, nombre_grupo"),
     ]);
     const error = grupos.error || semanas.error || sesiones.error || ejercicios.error || atletas.error;
@@ -165,26 +181,40 @@
     $("ir-hoy").hidden = lunes === lunesDe(hoy);
 
     // Los 7 días, cada uno con su «+»
-    pintarDias($("dias"), { lunes, sesiones, tarjeta: tarjetaSesion, alAnadir: abrirSesion });
+    pintarDias($("dias"), { lunes, sesiones, tarjeta: (x) => tarjetaSesion(x, { abierta: false, acciones: acciones(x) }), alAnadir: abrirSesion });
   }
 
-  function tarjetaSesion(x) {
-    const li = el("li");
-    const det = el("details", null, "sesion");
-    const sum = el("summary");
-    if (x.hora) sum.append(el("span", x.hora.slice(0, 5), "sesion-hora"));
-    sum.append(el("strong", x.nombre_sesion));
-    const n = (x.tareas || []).length;
-    sum.append(el("span", [n + (n === 1 ? " tarea" : " tareas"), x.tipo_sesion, x.volumen_km != null ? formatoKm(x.volumen_km) + " km" : null].filter(Boolean).join(" · "), "muted sesion-datos"));
-    det.append(sum);
-    const ol = el("ol", null, "tareas");
-    for (const ta of x.tareas || []) {
-      const ej = ta.ejercicios ? ta.ejercicios.nombre_ejercicio : null;
-      ol.append(el("li", [ta.repeticiones ? ta.repeticiones + " ×" : null, ta.nombre_tarea, ej && ej !== ta.nombre_tarea ? "(" + ej + ")" : null].filter(Boolean).join(" ")));
+  // Botones «Editar» y «Borrar» de cada sesión
+  function acciones(x) {
+    const boton = (texto, alPulsar) => {
+      const b = el("button", texto, "boton secundario pequeno");
+      b.type = "button";
+      b.setAttribute("aria-label", texto + " " + x.nombre_sesion);
+      b.addEventListener("click", () => alPulsar(b));
+      return b;
+    };
+    return [boton("Editar", () => abrirSesion(x.fecha, x)), boton("Borrar", (b) => borrarSesion(b, x))];
+  }
+
+  // Al volver a dibujar el calendario se pierde el botón que tenía el foco:
+  // se pone en el «+» de ese día, para seguir desde ahí con el teclado
+  function enfocarDia(fecha) {
+    const mas = document.querySelector('[data-anadir="' + fecha + '"]');
+    if (mas) mas.focus({ preventScroll: true });
+  }
+
+  async function borrarSesion(boton, x) {
+    if (!confirmado(boton, x.nombre_sesion)) return;
+    boton.disabled = true;
+    // .select() devuelve lo borrado: si no vuelve nada, es que no se ha borrado
+    const { data, error } = await db.from("sesiones").delete().eq("id_sesion", x.id_sesion).select("id_sesion");
+    if (error || !data.length) {
+      boton.disabled = false;
+      return avisoGeneral("No se ha podido borrar la sesión" + (error ? ": " + error.message : ". Recarga la página y vuelve a probar."));
     }
-    det.append(ol);
-    li.append(det);
-    return li;
+    avisoGeneral("");
+    mostrarOk("«" + x.nombre_sesion + "» borrada, con sus tareas.");
+    if (await cargar()) { pintar(); enfocarDia(x.fecha); }
   }
 
   function moverSemana(dias) {
@@ -193,39 +223,103 @@
   }
 
   // ---------------------------------------------------------------
-  // Nueva sesión (diálogo) con sus tareas
+  // Nueva sesión, o editar una (diálogo), con sus tareas
   // ---------------------------------------------------------------
-  function abrirSesion(fecha) {
-    estado.dia = fecha;
+  function abrirSesion(fecha, sesion = null) {
+    estado.editando = sesion;
     const f = $("form-sesion");
     f.reset();
     $("tareas-error").textContent = "";
     $("sesion-error").hidden = true;
     $("caja-ejercicio").hidden = true;
-    const d = nombreDia(fecha);
-    $("sesion-semana").textContent = d.charAt(0).toUpperCase() + d.slice(1) + " · " + estado.grupo;
+    errorCampo($("ses-fecha"), $("ses-fecha-error"), "");
+    $("titulo-sesion").textContent = sesion ? "Editar sesión" : "Nueva sesión";
+    $("guardar-sesion").textContent = sesion ? "Guardar cambios" : "Guardar sesión";
+    $("campo-fecha").hidden = !sesion;
+    $("ses-fecha").value = fecha;
+    $("ses-hora").value = sesion && sesion.hora ? sesion.hora.slice(0, 5) : "";
+    $("ses-tipo").value = (sesion && sesion.tipo_sesion) || "";
+    pintarDia();
     $("lista-tareas").replaceChildren();
-    anadirTarea();
+    if (sesion) tareasDe(sesion).forEach(anadirTarea);
+    else anadirTarea();
     $("dialogo-sesion").showModal();
     $("ses-hora").focus();
+  }
+
+  // «Jueves 10 · Medio fondo» debajo del título
+  function pintarDia() {
+    const d = $("ses-fecha").value ? nombreDia($("ses-fecha").value) : "Elige el día";
+    $("sesion-semana").textContent = d.charAt(0).toUpperCase() + d.slice(1) + " · " + estado.grupo;
   }
 
   function cerrarSesion() { $("dialogo-sesion").close(); }
 
   function opcionesEjercicio(select, elegido) {
     select.replaceChildren();
-    const vacia = el("option", estado.ejercicios.length ? "Elige un ejercicio…" : "Aún no tienes ejercicios: pulsa «Nuevo»");
+    const vacia = el("option", estado.ejercicios.length ? "Elige un ejercicio…" : "Aún no tienes ejercicios: crea uno nuevo");
     vacia.value = "";
     select.append(vacia);
-    for (const e of estado.ejercicios) {
-      const o = el("option", e.nombre_ejercicio);
-      o.value = e.id_ejercicio;
-      select.append(o);
+    for (const c of CATEGORIAS) {
+      const deCategoria = estado.ejercicios.filter((e) => e.categoria === c);
+      if (!deCategoria.length) continue;
+      const grupo = el("optgroup");
+      grupo.label = c;
+      for (const e of deCategoria) grupo.append(new Option(e.nombre_ejercicio, e.id_ejercicio));
+      select.append(grupo);
     }
     select.value = elegido || "";
   }
 
-  function anadirTarea() {
+  // ---------- Los ejercicios de una tarea: una fila por ejercicio ----------
+  const selectores = (li) => [...li.querySelectorAll('[data-campo="ejercicio"]')];
+  const elegidos = (li) => selectores(li).map((s) => estado.ejercicios.find((e) => e.id_ejercicio === s.value)).filter(Boolean);
+
+  function anadirEjercicio(li, elegido) {
+    const fila = el("li"), caja = el("div", null, "con-boton");
+    const select = el("select");
+    select.dataset.campo = "ejercicio";
+    select.setAttribute("aria-describedby", li.querySelector('[data-error="ejercicio"]').id);
+    opcionesEjercicio(select, elegido);
+    select.addEventListener("change", () => cambianEjercicios(li));
+    const quitar = el("button", "✕", "boton secundario pequeno quitar-ejercicio");
+    quitar.type = "button";
+    quitar.addEventListener("click", () => { fila.remove(); cambianEjercicios(li); selectores(li).at(-1).focus(); });
+    caja.append(select, quitar);
+    fila.append(caja);
+    li.querySelector(".filas-ejercicio").append(fila);
+    cambianEjercicios(li);
+    return select;
+  }
+
+  // Tras añadir, quitar o cambiar un ejercicio: números, avisos y nombre automático
+  function cambianEjercicios(li) {
+    const lista = selectores(li);
+    lista.forEach((s, i) => {
+      s.setAttribute("aria-label", "Ejercicio " + (i + 1));
+      const quitar = s.parentElement.querySelector(".quitar-ejercicio");
+      quitar.hidden = lista.length === 1;
+      quitar.setAttribute("aria-label", "Quitar el ejercicio " + (i + 1));
+    });
+    li.querySelector(".filas-ejercicio").classList.toggle("varios", lista.length > 1);
+    const caja = li.querySelector('[data-error="ejercicio"]');
+    if (caja.textContent && lista.some((s) => s.value)) for (const s of lista) errorCampo(s, caja, "");
+    const e = elegidos(li);
+    li.querySelector('[data-campo="nombre"]').placeholder = e.length ? "Si lo dejas vacío: " + nombreAutomatico(e) : "Si lo dejas vacío, el del ejercicio";
+  }
+
+  // Enseña u oculta el campo de un parámetro y marca su botón. Al ocultarlo
+  // se borra lo escrito, para no guardar un dato que ya no se ve.
+  function mostrarParametro(li, nombre, activo) {
+    const caja = li.querySelector('[data-param="' + nombre + '"]'), campo = caja.querySelector("[data-campo]");
+    li.querySelector('[data-mostrar="' + nombre + '"]').setAttribute("aria-pressed", String(activo));
+    caja.hidden = !activo;
+    if (!activo) { campo.value = ""; errorCampo(campo, caja.querySelector(".error-campo"), ""); }
+    return campo;
+  }
+
+  // Añade una tarea al formulario: vacía, o con los datos de «t» si ya existe
+  function anadirTarea(t = null) {
     const li = $("plantilla-tarea").content.firstElementChild.cloneNode(true);
     const id = "t" + (++contadorTareas);
     // Cada campo con su id y su etiqueta; cada error enlazado con aria-describedby
@@ -237,38 +331,63 @@
       const err = li.querySelector('[data-error="' + nombre + '"]');
       if (err) { err.id = campo.id + "-error"; campo.setAttribute("aria-describedby", err.id); }
     }
-    const selEj = li.querySelector('[data-campo="ejercicio"]');
-    opcionesEjercicio(selEj);
-    // Al elegir un ejercicio, quitar el error «Elige el ejercicio» si lo había
-    selEj.addEventListener("change", () => { if (selEj.value) errorCampo(selEj, li.querySelector('[data-error="ejercicio"]'), ""); });
-    li.querySelector(".quitar-tarea").addEventListener("click", () => { li.remove(); renumerar(); });
+    li.querySelector('[data-error="ejercicio"]').id = id + "-ejercicio-error";
+    const ejercicios = t ? ejerciciosDe(t) : [];
+    for (const e of ejercicios.length ? ejercicios : [{}]) anadirEjercicio(li, e.id_ejercicio);
+    li.querySelector(".otro-ejercicio").addEventListener("click", () => anadirEjercicio(li).focus());
     li.querySelector(".nuevo-ejercicio").addEventListener("click", () => abrirEjercicio(li));
-    // Selección de parámetros: cada botón enseña u oculta su campo.
-    // Al ocultarlo se borra lo escrito, para no guardar un dato que ya no se ve.
+    li.querySelector(".quitar-tarea").addEventListener("click", () => { li.remove(); renumerar(); $("anadir-tarea").focus(); });
+    li.querySelector(".subir-tarea").addEventListener("click", (ev) => moverTarea(li, -1, ev.currentTarget));
+    li.querySelector(".bajar-tarea").addEventListener("click", (ev) => moverTarea(li, 1, ev.currentTarget));
     for (const chip of li.querySelectorAll(".chip-param")) {
       chip.addEventListener("click", () => {
         const activo = chip.getAttribute("aria-pressed") !== "true";
-        chip.setAttribute("aria-pressed", String(activo));
-        const caja = li.querySelector('[data-param="' + chip.dataset.mostrar + '"]');
-        const campo = caja.querySelector("[data-campo]");
-        caja.hidden = !activo;
+        const campo = mostrarParametro(li, chip.dataset.mostrar, activo);
         if (activo) campo.focus();
-        else { campo.value = ""; errorCampo(campo, caja.querySelector(".error-campo"), ""); }
       });
     }
+    if (t) rellenarTarea(li, t);
     $("lista-tareas").append(li);
     renumerar();
     return li;
+  }
+
+  // Los datos de una tarea que ya existe, tal como los escribiría el entrenador
+  function rellenarTarea(li, t) {
+    li.dataset.tarea = t.id_tarea;
+    const coma = (n) => (n == null ? null : String(n).replace(".", ","));
+    const datos = { repeticiones: t.repeticiones, km: coma(valor(t.tareas_km, "km")), duracion: formatoDuracion(valor(t.tareas_duracion, "duracion")),
+                    vam: coma(valor(t.tareas_vam, "porcentaje_vam")), rm: coma(valor(t.tareas_1rm, "porcentaje_1rm")),
+                    descanso: formatoDuracion(valor(t.tareas_descansos, "duracion_descanso")) };
+    for (const [nombre, dato] of Object.entries(datos)) if (dato != null) mostrarParametro(li, nombre, true).value = dato;
+    // El nombre solo se escribe si es propio: el automático cambia con los ejercicios
+    const nombre = t.nombre_tarea === nombreAutomatico(elegidos(li)) ? "" : t.nombre_tarea;
+    li.querySelector('[data-campo="parte"]').value = t.parte_sesion || "";
+    li.querySelector('[data-campo="nombre"]').value = nombre;
+    li.querySelector(".parametros").open = Boolean(nombre || t.parte_sesion);
+  }
+
+  function moverTarea(li, pasos, boton) {
+    const vecina = pasos < 0 ? li.previousElementSibling : li.nextElementSibling;
+    if (pasos < 0) vecina.before(li); else vecina.after(li);
+    renumerar();
+    // Al llegar a la punta ese botón se apaga: el foco pasa al otro
+    (boton.disabled ? li.querySelector(pasos < 0 ? ".bajar-tarea" : ".subir-tarea") : boton).focus();
+    li.scrollIntoView({ block: "nearest" });
   }
 
   function renumerar() {
     const tareas = [...$("lista-tareas").children];
     tareas.forEach((li, i) => {
       li.querySelector(".tarea-titulo").textContent = "Tarea " + (i + 1);
-      const quitar = li.querySelector(".quitar-tarea");
-      quitar.disabled = tareas.length === 1;
-      quitar.setAttribute("aria-label", "Quitar la tarea " + (i + 1));
-      li.querySelector(".nuevo-ejercicio").setAttribute("aria-label", "Nuevo ejercicio para la tarea " + (i + 1));
+      const boton = (clase, apagado, texto) => {
+        const b = li.querySelector(clase);
+        b.disabled = apagado;
+        b.setAttribute("aria-label", texto + " la tarea " + (i + 1));
+      };
+      boton(".subir-tarea", i === 0, "Subir");
+      boton(".bajar-tarea", i === tareas.length - 1, "Bajar");
+      boton(".quitar-tarea", tareas.length === 1, "Quitar");
     });
   }
 
@@ -281,8 +400,15 @@
       if (texto && !primero) primero = v(n);
     };
 
-    const idEj = v("ejercicio").value;
-    fallo("ejercicio", idEj ? "" : "Elige el ejercicio (o créalo con «Nuevo»).");
+    // Ejercicios: al menos uno y sin repetir (una fila vacía de más no molesta)
+    const lista = selectores(li), ids = elegidos(li).map((e) => e.id_ejercicio);
+    const repetido = lista.find((s, i) => s.value && lista.findIndex((o) => o.value === s.value) < i);
+    for (const s of lista) s.removeAttribute("aria-invalid");
+    const mal = ids.length ? repetido : lista[0];
+    errorCampo(mal || lista[0], li.querySelector('[data-error="ejercicio"]'),
+      !ids.length ? "Elige el ejercicio (o créalo con «Crear uno nuevo»)." : repetido ? "Este ejercicio ya está en la tarea: elige otro o quítalo." : "");
+    if (mal) primero = mal;
+
     const reps = numero(v("repeticiones").value);
     fallo("repeticiones", reps === undefined || (reps != null && (!Number.isInteger(reps) || reps < 1)) ? "Escribe un número entero (1, 2, 3…)." : "");
     const km = numero(v("km").value);
@@ -296,9 +422,9 @@
     const rm = numero(v("rm").value);
     fallo("rm", rm === undefined || (rm != null && (rm <= 0 || rm > 120)) ? "Escribe un porcentaje (por ejemplo 75)." : "");
 
-    const ejercicio = estado.ejercicios.find((e) => e.id_ejercicio === idEj);
-    const nombre = v("nombre").value.trim() || (ejercicio ? ejercicio.nombre_ejercicio : "");
-    const datos = { nombre_tarea: nombre, id_ejercicio: idEj, parte_sesion: v("parte").value || null, repeticiones: reps };
+    const nombre = v("nombre").value.trim() || (ids.length ? nombreAutomatico(elegidos(li)) : "");
+    const datos = { nombre_tarea: nombre, ejercicios: ids, parte_sesion: v("parte").value || null, repeticiones: reps };
+    if (li.dataset.tarea) datos.id_tarea = li.dataset.tarea;   // ya existía: se cambia esa misma
     if (km != null) datos.km = km;
     if (dur != null) datos.duracion = dur;
     if (vam != null) datos.porcentaje_vam = vam;
@@ -307,10 +433,11 @@
     return { datos, primero };
   }
 
-  // Semana de ese día; si el grupo aún no tiene, se crea (y la siguen sus atletas)
-  async function semanaDelDia(fecha) {
+  // Semana de ese día; si el grupo aún no tiene, se crea (y la siguen sus atletas).
+  // «tipo»: si hay varias (normal, lesionados…), la que se prefiere
+  async function semanaDelDia(fecha, tipo = TIPO_POR_DEFECTO) {
     const delGrupo = estado.semanas.filter((s) => s.nombre_grupo === estado.grupo && s.fecha_inicio <= fecha && s.fecha_fin >= fecha);
-    const existente = delGrupo.find((s) => s.tipo_planificacion === TIPO_POR_DEFECTO) || delGrupo[0];
+    const existente = delGrupo.find((s) => s.tipo_planificacion === tipo) || delGrupo[0];
     if (existente) return { semana: existente };
 
     const lunes = lunesDe(fecha);
@@ -331,10 +458,10 @@
 
   async function guardarSesion(ev) {
     ev.preventDefault();
-    // La sesión ya no se nombra a mano: la base de datos exige un nombre,
-    // así que se pone solo «Sesión del jueves 10».
-    const nombre = "Sesión del " + nombreDia(estado.dia);
+    const previa = estado.editando, dia = $("ses-fecha").value;
     let primero = null;
+    errorCampo($("ses-fecha"), $("ses-fecha-error"), dia ? "" : "Elige el día de la sesión.");
+    if (!dia) primero = $("ses-fecha");
 
     const tareas = [...$("lista-tareas").children];
     $("tareas-error").textContent = tareas.length ? "" : "Añade al menos una tarea.";
@@ -343,30 +470,34 @@
     if (!tareas.length && !primero) primero = $("anadir-tarea");
     if (primero) return primero.focus();
 
-    const boton = $("guardar-sesion");
+    const boton = $("guardar-sesion"), textoBoton = boton.textContent;
     boton.disabled = true;
     boton.textContent = "Guardando…";
     const caja = $("sesion-error");
     const fin = (error) => {
       boton.disabled = false;
-      boton.textContent = "Guardar sesión";
+      boton.textContent = textoBoton;
       if (error) { caja.textContent = mensajeError(error); caja.hidden = false; }
       return !error;
     };
 
-    const { semana, error: errSemana } = await semanaDelDia(estado.dia);
+    const { semana, error: errSemana } = await semanaDelDia(dia, previa ? previa.tipo_planificacion : undefined);
     if (errSemana) return fin(errSemana);
-    const datos = leidas.map((t) => t.datos);
-    const { error } = await db.rpc("crear_sesion", {
-      p_sesion: { nombre_grupo: semana.nombre_grupo, fecha_inicio: semana.fecha_inicio, tipo_planificacion: semana.tipo_planificacion,
-                  nombre_sesion: nombre, fecha: estado.dia, hora: $("ses-hora").value || null,
-                  tipo_sesion: $("ses-tipo").value.trim() || null, volumen_km: kmSesion(datos) },
-      p_tareas: datos,
-    });
+    // El nombre se pone solo; si la sesión ya tenía uno propio, lo conserva
+    const nombre = previa && previa.nombre_sesion !== nombreSesion(previa.fecha) ? previa.nombre_sesion : nombreSesion(dia);
+    const p_tareas = leidas.map((t) => t.datos);
+    const p_sesion = { nombre_grupo: semana.nombre_grupo, fecha_inicio: semana.fecha_inicio, tipo_planificacion: semana.tipo_planificacion,
+                       nombre_sesion: nombre, fecha: dia, hora: $("ses-hora").value || null,
+                       tipo_sesion: $("ses-tipo").value.trim() || null, volumen_km: kmSesion(p_tareas) };
+    const { error } = previa
+      ? await db.rpc("editar_sesion", { p_id_sesion: previa.id_sesion, p_sesion, p_tareas })
+      : await db.rpc("crear_sesion", { p_sesion, p_tareas });
     if (!fin(error)) return;
     cerrarSesion();
-    mostrarOk("Sesión «" + nombre + "» guardada con " + datos.length + (datos.length === 1 ? " tarea." : " tareas."));
-    if (await cargar()) pintar();
+    mostrarOk("Sesión «" + nombre + "» " + (previa ? "actualizada" : "guardada") + " con " + p_tareas.length + (p_tareas.length === 1 ? " tarea." : " tareas."));
+    // Si la sesión ha cambiado de semana, el calendario va con ella
+    if (previa && lunesDe(dia) !== lunesDe(previa.fecha)) estado.lunes = lunesDe(dia);
+    if (await cargar()) { pintar(); enfocarDia(dia); }
   }
 
   // ---------------------------------------------------------------
@@ -374,29 +505,32 @@
   // ---------------------------------------------------------------
   function abrirEjercicio(li) {
     estado.tareaDestino = li;
-    $("eje-nombre").value = ""; $("eje-video").value = "";
+    $("eje-nombre").value = ""; $("eje-video").value = ""; $("eje-categoria").value = SIN_CATEGORIA;
     errorCampo($("eje-nombre"), $("eje-nombre-error"), "");
+    errorCampo($("eje-video"), $("eje-video-error"), "");
     $("caja-ejercicio").hidden = false;
     $("eje-nombre").focus();
   }
   function cerrarEjercicio() {
     $("caja-ejercicio").hidden = true;
     const li = estado.tareaDestino;
-    if (li && li.isConnected) li.querySelector('[data-campo="ejercicio"]').focus();
+    if (li && li.isConnected) selectores(li).at(-1).focus();
   }
 
   async function guardarEjercicio() {
     const nombre = $("eje-nombre").value.trim();
-    const video = $("eje-video").value.trim() || null;
+    const video = enlaceWeb($("eje-video").value);
     if (!nombre) { errorCampo($("eje-nombre"), $("eje-nombre-error"), "Escribe el nombre del ejercicio."); return $("eje-nombre").focus(); }
+    errorCampo($("eje-video"), $("eje-video-error"), video === undefined ? "Copia el enlace completo del vídeo (por ejemplo https://youtu.be/…)." : "");
+    if (video === undefined) return $("eje-video").focus();
     const repetido = estado.ejercicios.find((e) => e.nombre_ejercicio.toLowerCase() === nombre.toLowerCase());
     let nuevo = repetido;
     if (!repetido) {
       const boton = $("guardar-ejercicio");
       boton.disabled = true;
       const { data, error } = await db.from("ejercicios")
-        .insert({ dni_entrenador: estado.cuenta.perfil.dni, nombre_ejercicio: nombre, video_demostracion: video })
-        .select("id_ejercicio, nombre_ejercicio").single();
+        .insert({ dni_entrenador: estado.cuenta.perfil.dni, nombre_ejercicio: nombre, categoria: $("eje-categoria").value, video_demostracion: video })
+        .select("id_ejercicio, nombre_ejercicio, categoria").single();
       boton.disabled = false;
       if (error) { errorCampo($("eje-nombre"), $("eje-nombre-error"), mensajeError(error)); return $("eje-nombre").focus(); }
       nuevo = data;
@@ -407,9 +541,10 @@
     for (const sel of $("lista-tareas").querySelectorAll('[data-campo="ejercicio"]')) opcionesEjercicio(sel, sel.value);
     const li = estado.tareaDestino;
     if (li && li.isConnected) {
-      const sel = li.querySelector('[data-campo="ejercicio"]');
-      sel.value = nuevo.id_ejercicio;
-      errorCampo(sel, li.querySelector('[data-error="ejercicio"]'), "");
+      // En la primera fila vacía; si no queda ninguna, en una nueva
+      const vacia = selectores(li).find((s) => !s.value);
+      if (vacia) { vacia.value = nuevo.id_ejercicio; cambianEjercicios(li); }
+      else anadirEjercicio(li, nuevo.id_ejercicio);
     }
     cerrarEjercicio();
   }
@@ -426,7 +561,9 @@
     $("semana-anterior").addEventListener("click", () => moverSemana(-7));
     $("semana-siguiente").addEventListener("click", () => moverSemana(7));
     $("ir-hoy").addEventListener("click", () => moverSemana(0));
+    for (const c of CATEGORIAS) $("eje-categoria").add(new Option(c, c));
     $("form-sesion").addEventListener("submit", guardarSesion);
+    $("ses-fecha").addEventListener("change", pintarDia);
     $("cancelar-sesion").addEventListener("click", cerrarSesion);
     $("anadir-tarea").addEventListener("click", () => { $("tareas-error").textContent = ""; anadirTarea().querySelector("select").focus(); });
     $("guardar-ejercicio").addEventListener("click", guardarEjercicio);
@@ -436,6 +573,6 @@
     if (await cargar()) pintar();
   }
 
-  window.Cronos.plan = { numero, duracion, sumarDias, lunesDe, numeroNuevaSemana, kmSesion, rango, mensajeError };
+  window.Cronos.plan = { numero, duracion, sumarDias, lunesDe, numeroNuevaSemana, kmSesion, nombreAutomatico, rango, mensajeError };
   iniciar();
 })();

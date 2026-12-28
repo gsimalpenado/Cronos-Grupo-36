@@ -10,7 +10,7 @@ Función 2 del plan de implementación de Cronos. Necesita la **migración 010**
 - **Buscar** por nombre o por indicaciones. No importan las mayúsculas ni las tildes.
 - **Filtrar** por categoría.
 - **Crear y editar.** Solo el nombre es obligatorio. Al cambiar el nombre, cambia
-  también en las tareas que lo habían copiado.
+  también en las tareas que lo habían copiado (solo o junto a otros).
 - **Borrar** pulsando dos veces. Un ejercicio que se usa en una tarea o en un test
   no se puede borrar: la página no enseña el botón y la base de datos lo impide.
 
