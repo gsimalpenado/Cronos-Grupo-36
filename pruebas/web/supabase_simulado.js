@@ -47,6 +47,9 @@
   });
   DATOS.atletas_semanas = [["11111111H", lunes], ["77777777B", lunes], ["33333333P", lunes], ["11111111H", "2026-01-05"]]
     .map(([dni_atleta, fecha_inicio]) => ({ dni_atleta, fecha_inicio, tipo_planificacion: "Semana normal", nombre_grupo: "Medio fondo" }));
+  // Con window.__conCircuito, la sesión lleva un circuito: bloques 1 y 2 iguales y el 3 distinto (desordenado a propósito)
+  if (window.__conCircuito) DATOS.sesiones[0].sesiones_circuitos = [{ circuitos: { id_circuito: "c-1", nombre_circuito: "Fuerza <b>general</b>", numero_bloques: 3, descanso_entre_bloques: "00:02:00",
+    circuitos_tareas: [{ id_tarea: "t1", bloque: 1, orden: 2 }, { id_tarea: "t2", bloque: 3, orden: 1 }, { id_tarea: "t2", bloque: 1, orden: 1 }, { id_tarea: "t2", bloque: 2, orden: 1 }, { id_tarea: "t1", bloque: 2, orden: 2 }] } }];
   const GRUPO_DE = (dni) => (DATOS.atletas.find((a) => a.dni_atleta === dni) || {}).nombre_grupo;
   window.__llamadas = [];
   const anotar = (q, a) => window.__llamadas.push({ q, a: JSON.parse(JSON.stringify(a ?? null)) });

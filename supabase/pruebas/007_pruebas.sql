@@ -150,8 +150,8 @@ set constraints all deferred;
 
 -- 6. Circuito sin tareas
 do $$ begin
-  insert into circuitos (id_circuito, dni_entrenador, nombre_circuito)
-    values ('f7f7f7f7-0000-0000-0000-000000000001', '97000001H', 'Core');
+  insert into circuitos (id_circuito, dni_entrenador, nombre_circuito, numero_bloques)
+    values ('f7f7f7f7-0000-0000-0000-000000000001', '97000001H', 'Core', 1);
   begin
     set constraints all immediate;
     raise exception 'se guardó un circuito sin tareas';
@@ -161,7 +161,8 @@ do $$ begin
 end $$;
 set constraints all deferred;
 do $$ begin
-  insert into circuitos_tareas values ('f7f7f7f7-0000-0000-0000-000000000001', 'c7c7c7c7-0000-0000-0000-000000000003');
+  insert into circuitos_tareas (id_circuito, bloque, id_tarea, orden)
+    values ('f7f7f7f7-0000-0000-0000-000000000001', 1, 'c7c7c7c7-0000-0000-0000-000000000003', 1);
   set constraints all immediate;   -- con una tarea: bien
   set constraints all deferred;
   delete from circuitos_tareas where id_circuito = 'f7f7f7f7-0000-0000-0000-000000000001';
