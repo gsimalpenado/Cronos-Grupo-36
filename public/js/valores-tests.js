@@ -1,6 +1,8 @@
 // =====================================================================
-// VALORES DE LOS TESTS (común a tests.html y atleta.html)
-// Cálculos del test VAM (Brue) y del 1RM (Epley) y cómo se escriben.
+// VALORES DE LOS TESTS (común a tests.html, planificar.html y atleta.html)
+// Cálculos del test VAM (Brue) y del 1RM (Epley) y cómo se escriben, y el
+// OBJETIVO de cada atleta en una tarea: del % VAM a su ritmo y del % 1RM a sus kg.
+// El objetivo no se guarda: se calcula cada vez con el último test.
 //
 // La base de datos calcula y guarda ella sola la VAM y el 1RM (columnas
 // "generated" de tests_vam y tests_1rm). Aquí se repite la MISMA fórmula
@@ -8,7 +10,7 @@
 // =====================================================================
 (function () {
   const { el } = window.Cronos;
-  const { aFecha, valor } = window.Cronos.cal;
+  const { aFecha, valor, ejerciciosDe } = window.Cronos.cal;
 
   // VAM = velocidad del último nivel + (segundos / 60) · 0,5      17 km/h y 45 s → 17.38
   // (se calcula en centésimas para redondear igual que la base de datos)
@@ -63,6 +65,45 @@
     return orden.filter((t) => !vistos.has(t.id_ejercicio) && vistos.add(t.id_ejercicio));
   }
 
+  // ---------- Objetivo de un atleta en una tarea ----------
+
+  // Lo que vale ahora un atleta: { vam: 17.38 (o null), rm: Map(id_ejercicio → kg) }
+  function valoresDe(testsVam, tests1rm) {
+    const [ultimo] = actuales("vam", testsVam);
+    return { vam: ultimo ? Number(ultimo.vam) : null, rm: new Map(actuales("rm", tests1rm).map((t) => [t.id_ejercicio, Number(t.valor_1rm)])) };
+  }
+
+  // 235 segundos → "3:55" · 3725 → "1:02:05"
+  function tiempo(segundos) {
+    const s = Math.round(segundos), h = Math.floor(s / 3600), dos = (x) => String(x).padStart(2, "0");
+    return (h ? h + ":" + dos(Math.floor(s % 3600 / 60)) : Math.floor(s / 60)) + ":" + dos(s % 60);
+  }
+  const junto = (texto) => texto.replaceAll(" ", "\u00a0");   // para que «400 m en 1:19» no se parta en dos líneas
+  const unDecimal = (n) => n.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+
+  // Tarea + valores → { textos: ["18,2 km/h · 3:17/km · 400 m en 1:19"], faltan: ["VAM", "1RM"] }
+  // null si la tarea no lleva % VAM ni % 1RM. Con varios ejercicios, una carga por cada uno con test.
+  function objetivo(tarea, valores) {
+    const pVam = valor(tarea.tareas_vam, "porcentaje_vam"), pRm = valor(tarea.tareas_1rm, "porcentaje_1rm");
+    if (pVam == null && pRm == null) return null;
+    const textos = [], faltan = [];
+    if (pVam != null) {
+      if (valores.vam == null) faltan.push("VAM");
+      else {
+        const velocidad = valores.vam * pVam / 100, porKm = 3600 / velocidad, km = Number(valor(tarea.tareas_km, "km"));
+        textos.push([unDecimal(velocidad) + " km/h", tiempo(porKm) + "/km",
+          km ? (km < 1 ? Math.round(km * 1000) + " m" : conComa(km) + " km") + " en " + tiempo(km * porKm) : null]
+          .filter(Boolean).map(junto).join(" · "));
+      }
+    }
+    if (pRm != null) {
+      const ejercicios = ejerciciosDe(tarea), conTest = ejercicios.filter((e) => valores.rm.has(e.id_ejercicio));
+      for (const e of conTest) textos.push((ejercicios.length > 1 ? e.nombre_ejercicio + ": " : "") + unDecimal(valores.rm.get(e.id_ejercicio) * pRm / 100) + "\u00a0kg");
+      if (!conTest.length) faltan.push("1RM");
+    }
+    return { textos, faltan };
+  }
+
   // Un test del historial: <li> con el resultado, la fecha y los datos con los que se calculó
   function filaTest(tipo, t) {
     const li = el("li", null, "fila-test");
@@ -72,5 +113,5 @@
     return li;
   }
 
-  window.Cronos.tests = { calcularVam, calcular1rm, leerNumero, conComa, fechaCorta, ordenar, actuales, nombreEjercicio, filaTest, TIPOS };
+  window.Cronos.tests = { calcularVam, calcular1rm, leerNumero, conComa, fechaCorta, ordenar, actuales, nombreEjercicio, filaTest, valoresDe, tiempo, objetivo, TIPOS };
 })();

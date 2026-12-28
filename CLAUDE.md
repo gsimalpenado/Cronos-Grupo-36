@@ -47,7 +47,7 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 | `mis-atletas.html` | Lista de los atletas del entrenador, por grupo (solo lectura) |
 | `ejercicios.html` + `js/ejercicios.js` | Catálogo de ejercicios del entrenador: buscar, filtrar por categoría, crear, editar y borrar (`docs/ejercicios.md`) |
 | `tests.html` + `js/tests.js` | Tests VAM y 1RM: el entrenador apunta resultados de varios atletas, ve el historial y borra (`docs/tests.md`) |
-| `js/valores-tests.js` | Común a `tests.html` y `atleta.html`: fórmulas de VAM y 1RM y último test de cada atleta (`Cronos.tests`) |
+| `js/valores-tests.js` | Común a `tests.html`, `planificar.html` y `atleta.html`: fórmulas de VAM y 1RM, último test de cada atleta y su objetivo en una tarea, del % al ritmo o los kg (`Cronos.tests`). El objetivo se calcula, no se guarda |
 | `planificar.html` + `js/planificar.js` | Planificación: calendario semanal de cada grupo; «+» en un día crea una sesión con sus tareas (la semana se crea sola); cada sesión se puede editar y borrar (`docs/planificar.md`) |
 | `nueva-contrasena.html`, `privacidad.html`, `404.html` | Páginas auxiliares |
 | `config.js` | Configuración de la app (nombre, logo, contacto, Supabase, versión de textos legales) |

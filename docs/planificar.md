@@ -13,6 +13,7 @@ solo ve un **calendario**.
 | Pestañas de grupos | Elige el grupo. También se puede abrir con `planificar.html?grupo=Medio%20fondo` |
 | Cabecera de la semana | «‹ Semana 2 · 7 – 13 dic ›»: las flechas van a la semana anterior o siguiente. Debajo, el tipo de semana, cuántas sesiones tiene y los km. «Ir a esta semana» vuelve a la actual |
 | Los 7 días | De lunes a domingo (en el móvil uno debajo de otro; en el ordenador, en columnas). Hoy va resaltado. Cada día enseña sus sesiones (hora, nombre, nº de tareas, tipo y km) o «Descanso». «Ver tareas» las despliega tal como las ve el atleta |
+| «Objetivos» | Al desplegar una sesión con % VAM o % 1RM: el ritmo o los kg de cada atleta del grupo, según su último test (ver `docs/tests.md`) |
 | «Editar» y «Borrar» | Al desplegar una sesión. **Editar** abre la misma ventana con todo relleno, y además deja cambiar el día. **Borrar** pide una segunda pulsación, porque no se puede deshacer |
 | «+» de cada día | Abre la sesión de ese día: hora, tipo y sus **tareas**. El nombre ya no se escribe: se pone solo «Sesión del jueves 10» (la base de datos exige un nombre) |
 | Cada tarea | **Uno o varios ejercicios**, en el orden en que se hacen: «+ Otro ejercicio» añade una fila y «✕» la quita. «Crear uno nuevo» lo da de alta ahí mismo, con su categoría. Las flechas «↑» y «↓» cambian la tarea de sitio. Debajo, **«¿Qué datos lleva?»**: botones Repeticiones, Km, Duración, % VAM, % 1RM y Descanso; al marcar uno aparece su campo y al desmarcarlo se oculta y se borra. En «Más opciones»: parte de la sesión y nombre de la tarea |

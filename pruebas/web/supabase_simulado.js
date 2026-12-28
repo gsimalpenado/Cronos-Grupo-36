@@ -93,7 +93,7 @@
       return { data: DATOS[tabla] || [], error: null };
     };
     const q = {
-      select() { return q; }, eq(k, v) { filtros[k] = v; return q; }, order() { return q; }, limit() { return q; },
+      select() { return q; }, eq(k, v) { filtros[k] = v; return q; }, in() { return q; }, order() { return q; }, limit() { return q; },
       gte() { return q; }, lte() { return q; },
       insert(f) { modo = "insert"; filas = f; anotar("insert:" + tabla, f); return q; },
       update(f) { modo = "update"; filas = f; anotar("update:" + tabla, f); return q; },

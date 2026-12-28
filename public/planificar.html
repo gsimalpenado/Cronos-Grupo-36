@@ -118,6 +118,15 @@
     </form>
   </dialog>
 
+  <!-- 4. Objetivos de cada atleta en una sesión (solo lectura) -->
+  <dialog id="dialogo-objetivos" class="dialogo" aria-labelledby="titulo-objetivos">
+    <h2 id="titulo-objetivos" tabindex="-1">Objetivos por atleta</h2>
+    <p id="objetivos-sesion" class="muted sin-margen"></p>
+    <p class="ayuda">Calculados con el último test VAM y 1RM de cada atleta.</p>
+    <div id="lista-objetivos" aria-live="polite"></div>
+    <div class="botones"><button type="button" id="cerrar-objetivos" class="boton secundario">Cerrar</button></div>
+  </dialog>
+
   <!-- Plantilla de una tarea (se copia con JavaScript) -->
   <template id="plantilla-tarea">
     <li class="tarea-form">
@@ -187,6 +196,7 @@
   <script src="js/comun.js"></script>
   <script src="js/panel.js"></script>
   <script src="js/calendario.js"></script>
+  <script src="js/valores-tests.js"></script>
   <script src="js/planificar.js"></script>
 </body>
 </html>

@@ -20,6 +20,7 @@
   // Fechas y dibujo de los días y las sesiones: comunes con la vista del atleta (js/calendario.js)
   const { sumarDias, lunesDe, rango, nombreDia, formatoKm, formatoDuracion, pintarDias,
           valor, tareasDe, ejerciciosDe, tarjetaSesion, CAMPOS_SESION } = window.Cronos.cal;
+  const { TIPOS, valoresDe, objetivo } = window.Cronos.tests;   // js/valores-tests.js
   const TIPO_POR_DEFECTO = "Semana normal";
 
   // ---------------------------------------------------------------
@@ -128,7 +129,7 @@
       db.from("semanas").select("fecha_inicio, tipo_planificacion, nombre_grupo, volumen_km, numero_semana, fecha_fin").order("fecha_inicio"),
       db.from("sesiones").select(CAMPOS_SESION + ", fecha_inicio, tipo_planificacion").order("fecha").order("hora"),
       db.from("ejercicios").select("id_ejercicio, nombre_ejercicio, categoria").eq("dni_entrenador", estado.cuenta.perfil.dni).order("nombre_ejercicio"),
-      db.from("atletas").select("dni_atleta, nombre_grupo"),
+      db.from("atletas").select("dni_atleta, nombre_apellidos, nombre_grupo").order("nombre_apellidos"),
     ]);
     const error = grupos.error || semanas.error || sesiones.error || ejercicios.error || atletas.error;
     if (error) { avisoGeneral("No se ha podido cargar la planificación: " + error.message); return false; }
@@ -184,7 +185,7 @@
     pintarDias($("dias"), { lunes, sesiones, tarjeta: (x) => tarjetaSesion(x, { abierta: false, acciones: acciones(x) }), alAnadir: abrirSesion });
   }
 
-  // Botones «Editar» y «Borrar» de cada sesión
+  // Botones de cada sesión: «Editar», «Borrar» y, si alguna tarea lleva % VAM o % 1RM, «Objetivos»
   function acciones(x) {
     const boton = (texto, alPulsar) => {
       const b = el("button", texto, "boton secundario pequeno");
@@ -193,7 +194,45 @@
       b.addEventListener("click", () => alPulsar(b));
       return b;
     };
-    return [boton("Editar", () => abrirSesion(x.fecha, x)), boton("Borrar", (b) => borrarSesion(b, x))];
+    const botones = [boton("Editar", () => abrirSesion(x.fecha, x)), boton("Borrar", (b) => borrarSesion(b, x))];
+    if (conObjetivo(x).length) botones.push(boton("Objetivos", () => abrirObjetivos(x)));
+    return botones;
+  }
+
+  // ---------- Objetivos por atleta: el ritmo o los kg de cada uno en cada tarea ----------
+  const conObjetivo = (sesion) => tareasDe(sesion).filter((t) => valor(t.tareas_vam, "porcentaje_vam") != null || valor(t.tareas_1rm, "porcentaje_1rm") != null);
+
+  async function abrirObjetivos(x) {
+    const caja = $("lista-objetivos");
+    $("objetivos-sesion").textContent = x.nombre_sesion + " · " + x.nombre_grupo;
+    caja.replaceChildren(el("p", "Cargando…", "muted"));
+    $("dialogo-objetivos").showModal();
+    $("titulo-objetivos").focus();
+
+    const atletas = estado.atletas.filter((a) => a.nombre_grupo === x.nombre_grupo);
+    if (!atletas.length) return caja.replaceChildren(el("p", "Este grupo todavía no tiene atletas."));
+    const dnis = atletas.map((a) => a.dni_atleta);
+    const [vam, rm] = await Promise.all([TIPOS.vam, TIPOS.rm].map((t) => db.from(t.tabla).select(t.campos).in("dni_atleta", dnis)));
+    const error = vam.error || rm.error;
+    if (error) return caja.replaceChildren(el("p", "No se han podido cargar los tests: " + error.message, "aviso error"));
+
+    const suyos = (tests, a) => tests.data.filter((t) => t.dni_atleta === a.dni_atleta);
+    const valores = new Map(atletas.map((a) => [a, valoresDe(suyos(vam, a), suyos(rm, a))]));
+    caja.replaceChildren(...conObjetivo(x).map((t) => {
+      const seccion = el("section", null, "objetivos-tarea");
+      const pVam = valor(t.tareas_vam, "porcentaje_vam"), pRm = valor(t.tareas_1rm, "porcentaje_1rm");
+      seccion.append(el("h3", [t.nombre_tarea, pVam != null ? formatoKm(pVam) + " % VAM" : null, pRm != null ? formatoKm(pRm) + " % 1RM" : null].filter(Boolean).join(" · ")));
+      const ul = el("ul", null, "lista-tests");
+      for (const a of atletas) {
+        const o = objetivo(t, valores.get(a)), fila = el("li", null, "fila-test"), texto = el("div", null, "objetivo-atleta");
+        for (const linea of o.textos) texto.append(el("strong", linea));
+        if (o.faltan.length) texto.append(el("span", "Sin test " + o.faltan.join(" ni "), "muted"));
+        fila.append(el("span", a.nombre_apellidos), texto);
+        ul.append(fila);
+      }
+      seccion.append(ul);
+      return seccion;
+    }));
   }
 
   // Al volver a dibujar el calendario se pierde el botón que tenía el foco:
@@ -565,6 +604,7 @@
     $("form-sesion").addEventListener("submit", guardarSesion);
     $("ses-fecha").addEventListener("change", pintarDia);
     $("cancelar-sesion").addEventListener("click", cerrarSesion);
+    $("cerrar-objetivos").addEventListener("click", () => $("dialogo-objetivos").close());
     $("anadir-tarea").addEventListener("click", () => { $("tareas-error").textContent = ""; anadirTarea().querySelector("select").focus(); });
     $("guardar-ejercicio").addEventListener("click", guardarEjercicio);
     $("cancelar-ejercicio").addEventListener("click", cerrarEjercicio);
