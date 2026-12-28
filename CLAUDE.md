@@ -41,10 +41,12 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 | Archivo | Qué es |
 |---|---|
 | `index.html` + `js/acceso.js` | Acceso: entrar (contraseña, enlace mágico, contraseña olvidada) y crear cuenta (con código o solicitud) |
-| `atleta.html` | Panel del atleta: saludo, tarjeta «Tu grupo de entrenamiento» y calendario semanal (solo lectura) con todas sus sesiones y tareas (`docs/atleta.md`) |
+| `atleta.html` | Panel del atleta: saludo, tarjeta «Tu grupo de entrenamiento» y calendario semanal (solo lectura) con todas sus sesiones y tareas, y «Tus tests» (`docs/atleta.md`) |
 | `js/calendario.js` | Común a los calendarios (planificar, inicio del entrenador y atleta): fechas, los 7 días y la tarjeta de sesión (`Cronos.cal`) |
 | `entrenador.html` + `js/inicio-entrenador.js` | Inicio del entrenador o admin: saludo y estado del día, calendario de la semana con las sesiones de sus grupos, resumen, accesos rápidos; debajo, solicitudes, «Mis grupos» y códigos de invitación (`docs/inicio-entrenador.md`) |
 | `mis-atletas.html` | Lista de los atletas del entrenador, por grupo (solo lectura) |
+| `tests.html` + `js/tests.js` | Tests VAM y 1RM: el entrenador apunta resultados de varios atletas, ve el historial y borra (`docs/tests.md`) |
+| `js/valores-tests.js` | Común a `tests.html` y `atleta.html`: fórmulas de VAM y 1RM y último test de cada atleta (`Cronos.tests`) |
 | `planificar.html` + `js/planificar.js` | Planificación: calendario semanal de cada grupo; «+» en un día crea una sesión con sus tareas (la semana se crea sola) (`docs/planificar.md`) |
 | `nueva-contrasena.html`, `privacidad.html`, `404.html` | Páginas auxiliares |
 | `config.js` | Configuración de la app (nombre, logo, contacto, Supabase, versión de textos legales) |

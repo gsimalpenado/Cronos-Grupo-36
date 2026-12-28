@@ -150,6 +150,75 @@ with sync_playwright() as p:
        and "Hugo Corredor" in txt(pg, "#lista-atletas") and "femenino · sub18" in txt(pg, "#lista-atletas") and "años" in txt(pg, "#lista-atletas"))
     ok("14i sin errores de JavaScript (mis atletas)", not errs, str(errs))
 
+    # TESTS VAM Y 1RM (entrenador, en el móvil)
+    pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
+    pg.goto(BASE + "tests.html"); pg.wait_for_selector("#valores .historial")
+    fila = lambda nombre: pg.locator("#filas-atletas .fila-registro", has_text=nombre)
+    valores = lambda: txt(pg, "#valores")
+    ok("40 tests: cuenta el último VAM de cada atleta y dice quién no tiene", "17,38 km/h · 10 nov 2026" in valores() and "Ver 2 tests" in valores() and "Sin test todavía" in valores(), valores())
+    casos = pg.evaluate("""() => { const t = Cronos.tests; return [
+      t.calcularVam(17, 45), t.calcularVam(16.5, 3), t.calcularVam(18, 0), t.calcular1rm(100, 5), t.calcular1rm(82.5, 3), t.calcular1rm(60, 1),
+      t.leerNumero("17,5", 1), t.leerNumero("", 1), t.leerNumero("17,55", 1) === undefined, t.leerNumero("4,5", 0) === undefined, t.leerNumero("-3", 1) === undefined, t.leerNumero("abc", 1) === undefined,
+      t.actuales("rm", [{id_test_1rm: 1, fecha: "2026-01-01", id_ejercicio: "a"}, {id_test_1rm: 2, fecha: "2026-02-01", id_ejercicio: "a"}, {id_test_1rm: 3, fecha: "2026-01-05", id_ejercicio: "b"}]).map(x => x.id_test_1rm) ]; }""")
+    ok("40a fórmulas de Brue y Epley, lectura de números y último 1RM por ejercicio",
+       casos == [17.38, 16.53, 18, 116.5, 90.67, 61.98, 17.5, None, True, True, True, True, [2, 3]], str(casos))
+    pg.click("#guardar-tests")
+    ok("40b guardar sin nada → pide al menos un resultado", "al menos un atleta" in txt(pg, "#filas-error") and not llamadas(pg, "insert:tests_vam"))
+    fila("Lucía").locator("input").nth(0).fill("17,5"); fila("Lucía").locator("input").nth(1).fill("75")
+    fila("Hugo").locator("input").nth(0).fill("18")
+    pg.fill("#test-fecha", "2099-01-01"); pg.click("#guardar-tests")
+    ok("40c fecha futura, segundos de más y dato que falta → error en cada sitio y no guarda",
+       "no puede ser futura" in txt(pg, "#err-test-fecha") and "entre 0 y 59" in fila("Lucía").inner_text() and "Falta un dato" in fila("Hugo").inner_text()
+       and pg.evaluate("document.activeElement.id") == "test-fecha" and not llamadas(pg, "insert:tests_vam"))
+    pg.fill("#test-fecha", "2026-12-01"); fila("Lucía").locator("input").nth(1).fill("30"); fila("Hugo").locator("input").nth(1).fill("0")
+    ok("40d la VAM se calcula mientras escribe", "VAM 17,75 km/h" in fila("Lucía").inner_text() and "VAM 18 km/h" in fila("Hugo").inner_text())
+    pg.click("#elegir-tipo >> text=1RM"); pg.click("#elegir-tipo >> text=VAM"); pg.wait_for_timeout(100)
+    ok("40e cambiar de pestaña no borra lo escrito", fila("Lucía").locator("input").nth(0).input_value() == "17,5")
+    ok("40f móvil: nada se sale y todo mide al menos 44 px",
+       pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and not pg.evaluate("[...document.querySelectorAll('main button, main input, main summary, main select')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).length"))
+    pg.screenshot(path="pruebas/web/capturas/m_tests_vam.png", full_page=True)
+    pg.evaluate("window.__falloTests = true"); pg.click("#guardar-tests"); pg.wait_for_timeout(100)
+    ok("40g si la base de datos lo rechaza → aviso claro y no se pierde lo escrito", "No tienes permiso" in txt(pg, "#tests-error") and fila("Lucía").locator("input").nth(0).input_value() == "17,5")
+    pg.evaluate("window.__falloTests = false; window.__llamadas = []"); pg.click("#guardar-tests"); pg.wait_for_timeout(200)
+    r = llamadas(pg, "insert:tests_vam")
+    ok("40h guarda los dos atletas en una sola operación, sin mandar la VAM (la calcula la base de datos)",
+       r == [[{"dni_atleta": "11111111H", "fecha": "2026-12-01", "velocidad_ultimo_nivel": 17.5, "segundos_aguantados": 30},
+              {"dni_atleta": "77777777B", "fecha": "2026-12-01", "velocidad_ultimo_nivel": 18, "segundos_aguantados": 0}]]
+       and "2 atletas" in txt(pg, "#aviso-ok") and "17,75 km/h · 1 dic 2026" in valores() and fila("Lucía").locator("input").nth(0).input_value() == "", str(r))
+    pg.click("#valores summary >> nth=0")
+    borrar = pg.locator("#valores .historial >> nth=0").locator("button").first
+    borrar.click(); una = llamadas(pg, "delete:tests_vam"); borrar.click(); pg.wait_for_timeout(200)
+    ok("40i borrar pide una segunda pulsación y vuelve a contar el test anterior",
+       not una and len(llamadas(pg, "delete:tests_vam")) == 1 and "17,38 km/h · 10 nov 2026" in valores() and "Test borrado" in txt(pg, "#aviso-ok"), valores())
+    pg.click("#elegir-tipo >> text=1RM"); pg.wait_for_timeout(150)
+    fila("Hugo").locator("input").nth(0).fill("100"); fila("Hugo").locator("input").nth(1).fill("5"); pg.click("#guardar-tests")
+    ok("40j 1RM sin ejercicio → lo pide", "Elige el ejercicio" in txt(pg, "#err-test-ejercicio") and "1RM 116,5 kg" in fila("Hugo").inner_text())
+    pg.click("#nuevo-ejercicio"); pg.fill("#eje-nombre", "hip thrust"); pg.click("#guardar-ejercicio"); pg.wait_for_timeout(100)
+    ok("40k «Nuevo» crea el ejercicio y lo deja elegido", pg.input_value("#test-ejercicio") == "e-nuevo" and not pg.is_visible("#caja-ejercicio"))
+    pg.select_option("#test-ejercicio", "e-sentadilla"); pg.screenshot(path="pruebas/web/capturas/m_tests_1rm.png", full_page=True)
+    pg.click("#guardar-tests"); pg.wait_for_timeout(200)
+    ok("40l guarda el 1RM con su ejercicio", llamadas(pg, "insert:tests_1rm") == [[{"dni_atleta": "77777777B", "fecha": "2026-12-01", "id_ejercicio": "e-sentadilla", "carga_kg": 100, "repeticiones": 5}]]
+       and "sentadilla: 116,5 kg" in valores(), valores())
+    pg.click("#elegir-grupo >> text='Fondo'"); pg.wait_for_timeout(150)
+    ok("40m un grupo sin atletas lo dice y no deja guardar", "aún no tiene atletas" in txt(pg, "#filas-atletas") and not pg.is_visible("#guardar-tests"))
+    ok("40n sin errores de JavaScript (tests)", not errs, str(errs))
+    pg, errs = nueva(b, movil=False, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
+    pg.goto(BASE + "tests.html"); pg.wait_for_selector("#valores .historial"); pg.click("#valores summary >> nth=0")
+    pg.screenshot(path="pruebas/web/capturas/pc_tests.png", full_page=True)
+    pg.goto(BASE + "entrenador.html"); pg.wait_for_timeout(300)
+    ok("40o acceso rápido a los tests desde el inicio", pg.get_attribute("text=Tests VAM y 1RM", "href") == "tests.html")
+    pg, errs = nueva(b, sesion={"user": {"id": "u-nuevo", "email": "nuevo@x.es"}})
+    pg.goto(BASE + "tests.html"); pg.wait_for_timeout(300)
+    ok("40p entrenador sin grupos → le guía a crear uno", pg.is_visible("#sin-grupos") and not pg.is_visible("#zona-tests") and not errs, str(errs))
+    pg, errs = nueva(b, sesion={"user": {"id": "u-atleta", "email": "atleta@x.es"}})
+    pg.goto(BASE + "tests.html"); pg.wait_for_timeout(400)
+    ok("40q un atleta no puede abrir la página de tests del entrenador", pg.url.endswith("atleta.html"))
+    pg.wait_for_selector("#mi-rm .historial"); pg.click("#mi-vam summary")
+    ok("40r el atleta ve su VAM, su 1RM por ejercicio y su historial, sin poder borrar",
+       "17,38 km/h" in txt(pg, "#mi-vam") and "16,67 km/h" in txt(pg, "#mi-vam") and "sentadilla" in txt(pg, "#mi-rm") and "90,56 kg" in txt(pg, "#mi-rm")
+       and pg.locator("#mi-vam button, #mi-rm button").count() == 0 and not errs, txt(pg, "#mi-vam") + str(errs))
+    pg.screenshot(path="pruebas/web/capturas/m_atleta_tests.png", full_page=True)
+
     # ENTRENADOR RECIÉN REGISTRADO (sin grupos), en el móvil
     pg, errs = nueva(b, sesion={"user": {"id": "u-nuevo", "email": "nuevo@x.es"}})
     pg.goto(BASE + "entrenador.html"); pg.wait_for_timeout(600)

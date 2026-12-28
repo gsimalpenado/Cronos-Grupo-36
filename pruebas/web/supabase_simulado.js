@@ -27,7 +27,11 @@
     ejercicios: [{ id_ejercicio: "e-carrera", nombre_ejercicio: "carrera" }, { id_ejercicio: "e-sentadilla", nombre_ejercicio: "sentadilla" }],
     atletas: [{ dni_atleta: "11111111H", nombre_apellidos: "Lucía Atleta", fecha_nacimiento: "2008-03-01", sexo: "femenino", categoria_deportiva: "sub18", nombre_grupo: "Medio fondo" },
               { dni_atleta: "77777777B", nombre_apellidos: "Hugo Corredor", fecha_nacimiento: null, sexo: "masculino", categoria_deportiva: null, nombre_grupo: "Medio fondo" }],
+    tests_vam: [{ id_test_vam: 1, dni_atleta: "11111111H", fecha: "2026-09-10", velocidad_ultimo_nivel: 16.5, segundos_aguantados: 20, vam: 16.67 },
+                { id_test_vam: 2, dni_atleta: "11111111H", fecha: "2026-11-10", velocidad_ultimo_nivel: 17, segundos_aguantados: 45, vam: 17.38 }],
+    tests_1rm: [{ id_test_1rm: 1, dni_atleta: "11111111H", fecha: "2026-10-01", id_ejercicio: "e-sentadilla", carga_kg: 80, repeticiones: 4, valor_1rm: 90.56, ejercicios: { nombre_ejercicio: "sentadilla" } }],
   };
+  const GRUPO_DE = (dni) => (DATOS.atletas.find((a) => a.dni_atleta === dni) || {}).nombre_grupo;
   window.__llamadas = [];
   const anotar = (q, a) => window.__llamadas.push({ q, a: JSON.parse(JSON.stringify(a ?? null)) });
   const guardada = () => JSON.parse(localStorage.getItem("stub-sesion") || "null");
@@ -39,6 +43,20 @@
     const resolver = () => {
       if (modo === "insert" && tabla === "ejercicios") return { data: { id_ejercicio: "e-nuevo", nombre_ejercicio: filas.nombre_ejercicio }, error: null };
       if (modo === "insert" && tabla === "semanas" && window.__semanaRepetida) return { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } };
+      if (tabla === "tests_vam" || tabla === "tests_1rm") {
+        const clave = tabla === "tests_vam" ? "id_test_vam" : "id_test_1rm";
+        if (window.__falloTests) return { data: null, error: { code: "42501", message: "new row violates row-level security policy" } };
+        if (modo === "insert") {      // la base de datos calcula la VAM y el 1RM
+          for (const f of filas) DATOS[tabla].push({ ...f, [clave]: 100 + DATOS[tabla].length,
+            vam: Math.round((f.velocidad_ultimo_nivel + f.segundos_aguantados / 120) * 100) / 100,
+            valor_1rm: Math.round((0.033 * f.repeticiones * f.carga_kg + f.carga_kg) * 100) / 100,
+            ejercicios: { nombre_ejercicio: (DATOS.ejercicios.find((e) => e.id_ejercicio === f.id_ejercicio) || { nombre_ejercicio: "nuevo" }).nombre_ejercicio } });
+          return { data: null, error: null };
+        }
+        const elegidos = DATOS[tabla].filter((t) => Object.entries(filtros).every(([k, v]) => (k === "atletas.nombre_grupo" ? GRUPO_DE(t.dni_atleta) : t[k]) === v));
+        if (modo === "delete") DATOS[tabla] = DATOS[tabla].filter((t) => !elegidos.includes(t));
+        return { data: elegidos, error: null };
+      }
       if (modo === "insert") return { data: { codigo: "NUEVO12345", caduca_en: new Date(Date.now() + 30*864e5).toISOString() }, error: null };
       if (tabla === "perfiles") return { data: c ? c.perfil : null, error: null };
       if (tabla === "roles_usuario") return { data: (c ? c.roles : []).map((rol) => ({ rol })), error: null };
@@ -57,6 +75,7 @@
       select() { return q; }, eq(k, v) { filtros[k] = v; return q; }, order() { return q; }, limit() { return q; },
       gte() { return q; }, lte() { return q; },
       insert(f) { modo = "insert"; filas = f; anotar("insert:" + tabla, f); return q; },
+      delete() { modo = "delete"; anotar("delete:" + tabla); return q; },
       maybeSingle() { return Promise.resolve(resolver()); }, single() { return Promise.resolve(resolver()); },
       then(ok, ko) { return Promise.resolve(resolver()).then(ok, ko); },
     };

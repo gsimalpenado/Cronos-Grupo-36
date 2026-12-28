@@ -20,9 +20,12 @@ El atleta ve un **calendario de la semana**, igual que el del entrenador en
   sus tareas con todos sus datos: repeticiones, ejercicio, parte de la sesión,
   km, duración, % VAM, % 1RM y descanso. Las de hoy salen abiertas.
 
+- Debajo, **«Tus tests»**: su última VAM, su último 1RM de cada ejercicio y el
+  historial (ver `docs/tests.md`).
+
 ## De dónde salen los datos
 
-Solo lecturas (`select`): `atletas` (su grupo), `semanas` y `sesiones` con sus
+Solo lecturas (`select`): `tests_vam` y `tests_1rm`, `atletas` (su grupo), `semanas` y `sesiones` con sus
 `tareas` y las tablas de parámetros (`tareas_km`, `tareas_duracion`,
 `tareas_vam`, `tareas_1rm`, `tareas_descansos`). **No filtramos por grupo en la
 página**: las políticas RLS (migración 004) ya hacen que el atleta solo reciba

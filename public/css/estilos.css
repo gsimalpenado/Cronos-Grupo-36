@@ -207,7 +207,7 @@ a.chip { min-height: 44px; }
   font: inherit; font-weight: 700; cursor: pointer;
   border: 2px solid var(--linea); background: var(--tarjeta); color: var(--tinta);
 }
-.pestana-grupo[aria-selected="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+.pestana-grupo[aria-selected="true"], .pestana-grupo[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
 .pestana-grupo:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
 .calendario { display: grid; gap: .75rem; }
 .nav-semana { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .75rem; }
@@ -266,13 +266,33 @@ dialog#dialogo-sesion::backdrop { background: rgba(22, 19, 31, .55); }
 .sesion > summary::after { content: "Ver tareas ▸"; font-size: .85rem; font-weight: 700; color: var(--marca-oscuro); }
 .sesion[open] > summary::after { content: "Ocultar ▾"; }
 
+/* ---------- Tests VAM y 1RM (tests.html y «Tus tests» del atleta) ---------- */
+.calendario + .titulo-seccion { margin-top: 1.75rem; }
+#elegir-tipo { margin-bottom: 0; }
+.columnas-tests { display: grid; gap: 1rem; align-items: start; }
+.columnas-tests > * { margin: 0; min-width: 0; }
+.fila-registro { display: grid; gap: .6rem; }
+.dos-datos { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; align-items: end; }
+.dos-datos label { font-size: .95rem; }
+.resultado-test { font-weight: 800; background: var(--lila); color: var(--lila-tinta); padding: .15rem .7rem; border-radius: 1rem; }
+.historial > summary { cursor: pointer; min-height: 44px; display: grid; gap: .1rem; align-content: center; list-style: none; font-weight: 700; color: var(--marca); }
+.historial > summary::-webkit-details-marker { display: none; }
+.historial > summary strong, .valor-actual { color: var(--tinta); }
+.ver-historial { font-size: .9rem; }
+.lista-tests { list-style: none; padding: 0; margin: .5rem 0 0; }
+.fila-test { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem 0; border-top: 1px solid var(--linea); }
+.test-datos { display: block; font-size: .9rem; }
+.fila-test .boton { flex: none; }
+.mi-valor { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; margin: 0 0 .5rem; }
+.mi-valor strong { font-size: 1.5rem; }
+
 @media (min-width: 40rem) {
   .rejilla-2 { grid-template-columns: 1fr 1fr; }
   .rejilla-3 { grid-template-columns: repeat(3, 1fr); }
   .campo-ancho { grid-column: 1 / -1; }
   .botones { grid-template-columns: auto auto; justify-content: start; }
   .botones .boton { width: auto; }
-  .accesos { grid-template-columns: 1fr 1fr; align-items: start; }
+  .accesos { grid-template-columns: repeat(3, 1fr); align-items: start; }
   main { padding: 2rem 1rem; }
   .opciones-rol { grid-template-columns: 1fr 1fr; }
   .rejilla-grupos { grid-template-columns: 1fr 1fr; }
@@ -283,6 +303,7 @@ main > .aviso { margin-bottom: 1rem; }
 
 /* Calendario: los 7 días en columnas cuando hay sitio */
 @media (min-width: 56rem) {
+  .columnas-tests:not(:has(> #registrar[hidden])) { grid-template-columns: 1fr 1fr; }
   .dias { grid-template-columns: repeat(7, 1fr); gap: .5rem; }
   .dia { min-height: 12rem; padding: .5rem; }
   .dia-cabecera { flex-wrap: wrap; }
