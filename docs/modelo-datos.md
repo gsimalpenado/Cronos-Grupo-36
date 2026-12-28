@@ -588,3 +588,39 @@ Al aplicarla, las semanas antiguas que no seguía nadie quedan asignadas a los a
 grupo, para que las sigan viendo.
 
 Pruebas: `supabase/pruebas/013_pruebas.sql` (7 pruebas).
+
+
+# Migración 014: circuitos por bloques
+
+**Sí cambia el modelo E-R** (cambio C): la relación **Circuito N ── M Tarea** gana dos atributos.
+
+| Columna nueva en `circuitos_tareas` | Qué es |
+|---|---|
+| `bloque` | En qué bloque del circuito se hace la tarea. Entra en la clave: `id_circuito` + `bloque` + `id_tarea`, para que una tarea pueda estar en varios bloques |
+| `orden` | Su puesto dentro del bloque (no se repite en el mismo bloque) |
+
+**Reglas:**
+
+- Un circuito de 3 bloques tiene tareas en el 1, en el 2 y en el 3, y ninguna fuera. Se
+  comprueba al final de la operación, como «todo circuito tiene al menos una tarea» (007).
+- `numero_bloques` pasa a ser obligatorio.
+- Dos circuitos de un entrenador **pueden llamarse igual**. La relación Sesión – Circuito
+  sigue siendo N:M en la base de datos, pero la web crea uno para cada sesión: así, cambiar el de hoy no
+  altera los de semanas pasadas. (Decisión de Gael, 28 de diciembre de 2026.)
+- Al borrar una sesión se borran sus circuitos (trigger `borrar_circuitos_de_sesion`). Antes la
+  base de datos no dejaba borrarla, porque el circuito se quedaba sin tareas.
+
+**Guardar:** `crear_sesion` y `editar_sesion` reciben un dato más, `p_circuitos`. Cada bloque es la lista
+de las posiciones de sus tareas en `p_tareas`:
+
+```js
+p_circuitos: [
+  { nombre_circuito: "Fuerza", descanso_entre_bloques: "00:02:00", bloques: [[1, 2], [1, 3]] },  // con id_circuito: se cambia
+]                                                                                                // los que faltan se borran
+```
+
+Sin `p_circuitos`, los circuitos no se tocan. `guardar_semana` los copia al copiar una semana.
+
+**En el diagrama:** añadir «Bloque» y «Orden» al rombo que une Circuito y Tarea.
+
+Pruebas: `supabase/pruebas/014_pruebas.sql` (7 pruebas). Las 007, 009 y 011 se han adaptado.

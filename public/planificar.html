@@ -89,6 +89,14 @@
         <button type="button" id="anadir-tarea" class="boton secundario">+ Añadir tarea</button>
       </fieldset>
 
+      <!-- Circuitos: grupos de esas tareas por bloques (js/circuitos.js) -->
+      <fieldset class="tareas-form">
+        <legend>Circuitos (opcional)</legend>
+        <p class="ayuda">Un circuito agrupa tareas de esta sesión en bloques con un descanso entre ellos. Cada bloque puede llevar tareas distintas, y una tarea puede estar en varios.</p>
+        <ol id="lista-circuitos" class="lista-tareas"></ol>
+        <button type="button" id="anadir-circuito" class="boton secundario">+ Añadir circuito</button>
+      </fieldset>
+
       <!-- Nuevo ejercicio (se abre desde una tarea) -->
       <div id="caja-ejercicio" class="tarjeta caja-ejercicio" hidden>
         <h3>Nuevo ejercicio</h3>
@@ -151,7 +159,7 @@
       <div id="campo-copiar" class="campo" hidden>
         <label for="sem-copiar">Copiar las sesiones de otra semana (opcional)</label>
         <select id="sem-copiar" aria-describedby="ayuda-copiar"></select>
-        <p id="ayuda-copiar" class="ayuda">Se copian con sus tareas, en el mismo día de la semana. Después puedes cambiarlas.</p>
+        <p id="ayuda-copiar" class="ayuda">Se copian con sus tareas y circuitos, en el mismo día de la semana. Después puedes cambiarlas.</p>
       </div>
       <fieldset class="atletas-semana">
         <legend>Atletas que la siguen</legend>
@@ -239,6 +247,27 @@
     </li>
   </template>
 
+  <!-- Plantilla de un circuito (los bloques los pone js/circuitos.js) -->
+  <template id="plantilla-circuito">
+    <li class="tarea-form circuito-form">
+      <div class="fila-titulo">
+        <h3 class="circuito-titulo">Circuito</h3>
+        <button type="button" class="boton secundario pequeno quitar-circuito">Quitar</button>
+      </div>
+      <div class="campo"><label data-para="nombre">Nombre del circuito</label>
+        <input type="text" data-campo="nombre" placeholder="Circuito de fuerza general"><p class="error-campo" data-error="nombre"></p></div>
+      <div class="rejilla-2">
+        <div class="campo"><label data-para="bloques">Número de bloques</label>
+          <input type="number" data-campo="bloques" min="1" max="20" step="1" inputmode="numeric"><p class="error-campo" data-error="bloques"></p></div>
+        <div class="campo"><label data-para="descanso">Descanso entre bloques</label>
+          <input type="text" data-campo="descanso" placeholder="mm:ss"><p class="error-campo" data-error="descanso"></p></div>
+      </div>
+      <p class="ayuda">Pulsa las tareas de cada bloque en el orden en que se hacen.</p>
+      <div class="bloques-circuito"></div>
+      <button type="button" class="boton secundario pequeno repetir-bloque" hidden>Repetir el bloque 1 en todos</button>
+    </li>
+  </template>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="js/comun.js"></script>
@@ -246,6 +275,7 @@
   <script src="js/calendario.js"></script>
   <script src="js/valores-tests.js"></script>
   <script src="js/semanas.js"></script>
+  <script src="js/circuitos.js"></script>
   <script src="js/planificar.js"></script>
 </body>
 </html>

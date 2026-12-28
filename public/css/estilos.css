@@ -239,6 +239,16 @@ a.chip { min-height: 44px; }
 .objetivos-tarea h3 { margin: 0; font-size: 1.05rem; }
 .objetivo-atleta { display: grid; text-align: right; }
 .ejercicios-tarea { padding-left: 1.1rem; margin: .15rem 0 0; }
+/* Circuitos: en la tarjeta de la sesión y en el formulario */
+.sesion .circuito { list-style: none; counter-increment: list-item 0; margin-left: -1.1rem; padding: .6rem .7rem; border: 1px solid var(--linea); border-left: 4px solid var(--marca); border-radius: .6rem; background: var(--tarjeta); }
+.bloque-titulo { display: block; margin-top: .5rem; font-size: .9rem; font-weight: 700; color: var(--marca-oscuro); }
+.tareas-bloque { padding-left: 1.3rem; margin: .2rem 0 0; }
+.circuito-form { border-left: 4px solid var(--marca); }
+.bloques-circuito { display: grid; gap: .75rem; }
+.bloque-circuito { min-width: 0; margin: 0; padding: .75rem; border: 1px solid var(--linea); border-radius: .6rem; background: var(--tarjeta); display: grid; gap: .5rem; }
+.bloque-circuito legend { font-weight: 700; padding: 0 .3rem; }
+.chip-tarea { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+.chip-param.chip-tarea[aria-pressed="true"]::before { content: none; }
 .elegir-ejercicios, .elegir-parametros { border: 0; padding: 0; margin: 0; min-width: 0; }
 .elegir-parametros { margin: .75rem 0 .25rem; }
 .elegir-ejercicios legend, .elegir-parametros legend { font-weight: 700; margin-bottom: .4rem; padding: 0; }

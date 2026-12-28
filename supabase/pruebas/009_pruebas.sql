@@ -117,7 +117,7 @@ reset role;
 
 -- 7. Sin sesión iniciada no se puede ni llamar
 do $$ begin
-  assert not has_function_privilege('anon', 'public.crear_sesion(jsonb, jsonb)', 'execute'), 'anon puede usarla';
+  assert not has_function_privilege('anon', 'public.crear_sesion(jsonb, jsonb, jsonb)', 'execute'), 'anon puede usarla';
   raise notice 'OK 7: sin iniciar sesión no se puede usar';
 end $$;
 

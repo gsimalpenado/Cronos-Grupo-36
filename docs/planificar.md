@@ -33,12 +33,30 @@ Función 6 del plan. **No cambia el modelo E-R**: usa Semana y la relación *Sig
 - **Atletas que la siguen:** en unas mismas fechas cada atleta sigue una sola semana. Al
   marcar a uno que ya tenía otra, pasa a esta. El atleta ve **solo la semana que sigue**.
 - **Copiar:** al crearla se pueden copiar las sesiones de otra semana del grupo, con sus
-  tareas y en el mismo día de la semana.
+  tareas, sus circuitos y en el mismo día de la semana.
 - **Borrar:** borra también sus sesiones. Avisa de cuántas son y pide otra pulsación.
 - No puede haber dos semanas del mismo tipo en las mismas fechas: la clave de Semana es
   fecha de inicio + tipo + grupo.
 
 Se guarda con `guardar_semana` (migración 013): la semana, sus atletas y sus sesiones, todo o nada.
+
+## Circuitos
+
+Función 7 del plan (cambio C del modelo E-R, migración 014). Un circuito agrupa tareas **de esa
+sesión** en bloques: por ejemplo, 3 bloques de zancada y plancha con 2:00 de descanso entre ellos.
+
+- «+ Añadir circuito» está debajo de las tareas. Es opcional y puede haber varios.
+- **Nombre, número de bloques** (de 1 a 20) y **descanso entre bloques** (se puede dejar vacío).
+- En cada bloque se **pulsan las tareas en el orden en que se hacen**: el número lo dice. Una
+  tarea puede estar en varios bloques, y cada bloque puede ser distinto.
+- «+ Tarea nueva» la crea en la sesión y la mete en ese bloque. «Repetir el bloque 1 en todos»
+  e «Igual que el bloque 1» ahorran pulsaciones.
+- Ningún bloque puede quedarse sin tareas.
+- **Quitar un circuito** no quita sus tareas de la sesión. **Borrar la sesión** borra sus circuitos.
+- **Cada sesión tiene los suyos:** cambiar uno no toca el de otra sesión, aunque se llamen igual.
+  Al copiar una semana se copian también sus circuitos.
+- En la tarjeta de la sesión, el circuito sale donde iría su primera tarea, y los bloques
+  seguidos que son iguales salen juntos («Bloques 1–2»). El atleta lo ve igual, con sus objetivos.
 
 ## Cómo se guarda
 
@@ -49,7 +67,8 @@ Se guarda con `guardar_semana` (migración 013): la semana, sus atletas y sus se
    sesión y todas sus tareas **juntas**. Al editar, las tareas que siguen conservan su
    código, las nuevas se añaden y las que se han quitado se borran. Si un valor (por ejemplo 0,4 km) aún no existe
    en su tabla de parámetros, se añade solo.
-3. **Km de la sesión:** se calculan solos: suma de km × repeticiones de sus tareas.
+3. **Km de la sesión:** se calculan solos: suma de km × repeticiones de sus tareas. Si una
+   tarea está en un circuito, cuenta una vez por cada bloque en que se hace.
 4. **Ejercicio nuevo:** `insert` en `ejercicios` a nombre del entrenador.
 5. **Cambiar de día:** si el día nuevo es de otra semana, la sesión pasa a esa semana (se
    crea si no existe) y el calendario va a ella.
@@ -75,14 +94,11 @@ datos», el desplegable se abre solo.
 - `public/js/planificar.js`: la lógica. Los ayudantes sin pantalla (`numero`,
   `duracion`, `numeroNuevaSemana`, `kmSesion`, `nombreAutomatico`…) están en `Cronos.plan`.
 - `public/js/semanas.js`: elegir, crear, editar y borrar semanas (`Cronos.semanasPlan`).
+- `public/js/circuitos.js`: los circuitos de la sesión que se edita (`Cronos.circuitosPlan`).
 - `public/js/calendario.js`: dibuja la sesión (`tarjetaSesion`), igual aquí, en el inicio y
   en el panel del atleta. Aquí se le añaden los botones «Editar» y «Borrar».
 
 ## Pruebas
 
 `pruebas/web/probar_acceso.py`, pruebas C1–C20 y E1–E19 (varios ejercicios, ordenar, editar y borrar)
-y S1–S15 (semanas).
-
-## Para más adelante
-
-- Circuitos: necesitarán una función como `crear_sesion`, porque todo circuito tiene que tener tareas.
+S1–S15 (semanas) y K1–K21 (circuitos).

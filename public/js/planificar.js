@@ -13,6 +13,8 @@
 //   · Tarea: uno o varios ejercicios, en orden (tabla "tareas_ejercicios").
 //   · Ejercicio nuevo: se crea desde la propia tarea («Crear uno nuevo»).
 //
+//   · Circuito: grupos de tareas de la sesión, por bloques (js/circuitos.js).
+//
 // Datos ajenos siempre con textContent (función el), nunca con innerHTML.
 // =====================================================================
 (function () {
@@ -63,11 +65,12 @@
     return semanasGrupo.filter((s) => s.fecha_inicio < lunes).length + 1;
   }
 
-  // Km de una sesión = suma de (km × repeticiones) de sus tareas; null si ninguna tiene km
+  // Km de una sesión = suma de (km × repeticiones × veces) de sus tareas; null si ninguna tiene km.
+  // «veces»: en cuántos bloques de un circuito se hace (1 si no está en ninguno)
   function kmSesion(tareas) {
     const conKm = tareas.filter((t) => t.km != null);
     if (!conKm.length) return null;
-    return Math.round(conKm.reduce((s, t) => s + t.km * (t.repeticiones || 1), 0) * 1000) / 1000;
+    return Math.round(conKm.reduce((s, t) => s + t.km * (t.repeticiones || 1) * (t.veces || 1), 0) * 1000) / 1000;
   }
 
   // Nombre de una tarea sin nombre propio, según sus ejercicios (como en el artefacto):
@@ -91,7 +94,8 @@
     if (m.includes("CRONOS_TAREA_SIN_EJERCICIOS")) return "Elige al menos un ejercicio en cada tarea.";
     if (m.includes("CRONOS_SEMANA_DE_OTRO_GRUPO")) return "Alguno de los atletas ya no está en este grupo. Recarga la página y vuelve a probar.";
     if (m.includes("CRONOS_SEMANA_NO_ENCONTRADA")) return "Esta semana ha cambiado o ya no existe. Recarga la página y vuelve a probar.";
-    if (m.includes("NO_ENCONTRADA")) return "Esta sesión ha cambiado o ya no existe. Recarga la página y vuelve a probar.";
+    if (m.includes("CRONOS_CIRCUITO_BLOQUES") || m.includes("CRONOS_CIRCUITO_SIN_TAREAS")) return "Elige al menos una tarea en cada bloque del circuito.";
+    if (m.includes("NO_ENCONTRAD")) return "Esta sesión ha cambiado o ya no existe. Recarga la página y vuelve a probar.";
     if ((error && error.code === "42501") || m.includes("row-level security")) return "No tienes permiso para guardar esto en este grupo.";
     if (error && error.code === "23514") return "Algún dato no es válido (por ejemplo, un número negativo).";
     return "No se ha podido guardar: " + m;
@@ -118,6 +122,8 @@
 
   // Las semanas del grupo: elegir cuál se ve, crear, editar y borrar (js/semanas.js)
   let semanas = null;
+  // Los circuitos de la sesión que se está editando (js/circuitos.js)
+  let circuitos = null;
 
   // ---------------------------------------------------------------
   // Cargar datos (las políticas RLS ya filtran: solo lo del entrenador)
@@ -283,9 +289,11 @@
     $("ses-hora").value = sesion && sesion.hora ? sesion.hora.slice(0, 5) : "";
     $("ses-tipo").value = (sesion && sesion.tipo_sesion) || "";
     pintarDia();
+    circuitos.abrir(null);
     $("lista-tareas").replaceChildren();
     if (sesion) tareasDe(sesion).forEach(anadirTarea);
     else anadirTarea();
+    circuitos.abrir(sesion);
     $("dialogo-sesion").showModal();
     $("ses-hora").focus();
   }
@@ -351,6 +359,13 @@
     if (caja.textContent && lista.some((s) => s.value)) for (const s of lista) errorCampo(s, caja, "");
     const e = elegidos(li);
     li.querySelector('[data-campo="nombre"]').placeholder = e.length ? "Si lo dejas vacío: " + nombreAutomatico(e) : "Si lo dejas vacío, el del ejercicio";
+    circuitos.refrescar();
+  }
+
+  // Cómo se llama ahora una tarea del formulario: su nombre, el automático o «Tarea 2»
+  function nombreDeTarea(li) {
+    const e = elegidos(li);
+    return li.querySelector('[data-campo="nombre"]').value.trim() || (e.length ? nombreAutomatico(e) : li.querySelector(".tarea-titulo").textContent);
   }
 
   // Enseña u oculta el campo de un parámetro y marca su botón. Al ocultarlo
@@ -434,6 +449,7 @@
       boton(".bajar-tarea", i === tareas.length - 1, "Bajar");
       boton(".quitar-tarea", tareas.length === 1, "Quitar");
     });
+    circuitos.refrescar();
   }
 
   // Lee y comprueba una tarea. Devuelve { datos, primero } (primero = campo con error)
@@ -508,6 +524,8 @@
     const leidas = tareas.map(leerTarea);
     for (const t of leidas) if (t.primero && !primero) primero = t.primero;
     if (!tareas.length && !primero) primero = $("anadir-tarea");
+    const { datos: p_circuitos, veces, primero: malCircuito } = circuitos.leer();
+    primero = primero || malCircuito;
     if (primero) return primero.focus();
 
     const boton = $("guardar-sesion"), textoBoton = boton.textContent;
@@ -528,13 +546,14 @@
     const p_tareas = leidas.map((t) => t.datos);
     const p_sesion = { nombre_grupo: semana.nombre_grupo, fecha_inicio: semana.fecha_inicio, tipo_planificacion: semana.tipo_planificacion,
                        nombre_sesion: nombre, fecha: dia, hora: $("ses-hora").value || null,
-                       tipo_sesion: $("ses-tipo").value.trim() || null, volumen_km: kmSesion(p_tareas) };
+                       tipo_sesion: $("ses-tipo").value.trim() || null, volumen_km: kmSesion(p_tareas.map((t, i) => ({ ...t, veces: veces(tareas[i]) }))) };
     const { error } = previa
-      ? await db.rpc("editar_sesion", { p_id_sesion: previa.id_sesion, p_sesion, p_tareas })
-      : await db.rpc("crear_sesion", { p_sesion, p_tareas });
+      ? await db.rpc("editar_sesion", { p_id_sesion: previa.id_sesion, p_sesion, p_tareas, p_circuitos })
+      : await db.rpc("crear_sesion", { p_sesion, p_tareas, p_circuitos });
     if (!fin(error)) return;
     cerrarSesion();
-    mostrarOk("Sesión «" + nombre + "» " + (previa ? "actualizada" : "guardada") + " con " + p_tareas.length + (p_tareas.length === 1 ? " tarea." : " tareas."));
+    mostrarOk("Sesión «" + nombre + "» " + (previa ? "actualizada" : "guardada") + " con " + p_tareas.length + (p_tareas.length === 1 ? " tarea" : " tareas")
+      + (p_circuitos.length ? " y " + p_circuitos.length + (p_circuitos.length === 1 ? " circuito." : " circuitos.") : "."));
     // Si la sesión ha cambiado de semana, el calendario va con ella
     if (previa && lunesDe(dia) !== lunesDe(previa.fecha)) { estado.lunes = lunesDe(dia); estado.tipo = semana.tipo_planificacion; }
     if (await cargar()) { pintar(); enfocarDia(dia); }
@@ -611,6 +630,7 @@
     $("cancelar-ejercicio").addEventListener("click", cerrarEjercicio);
     $("eje-nombre").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); guardarEjercicio(); } });
 
+    circuitos = window.Cronos.circuitosPlan({ errorCampo, numero, duracion, nombreDeTarea, anadirTarea });
     semanas = window.Cronos.semanasPlan({ estado, numeroNuevaSemana, errorCampo, mensajeError, mostrarOk, pintarSemana,
       recargar: async () => { const bien = await cargar(); if (bien) pintar(); return bien; } });
     if (await cargar()) pintar();

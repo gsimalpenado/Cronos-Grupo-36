@@ -413,7 +413,7 @@ with sync_playwright() as p:
     esperado = {"p_sesion": {"nombre_grupo": "Medio fondo", "fecha_inicio": lunes, "tipo_planificacion": "Semana normal", "nombre_sesion": "Sesión del " + pg.evaluate("new Date().toLocaleDateString('es-ES', {weekday: 'long', day: 'numeric'})"),
                              "fecha": hoy, "hora": "18:30", "tipo_sesion": None, "volumen_km": 4.4},
                 "p_tareas": [{"nombre_tarea": "carrera", "ejercicios": ["e-carrera"], "parte_sesion": "calentamiento", "repeticiones": None, "km": 2, "porcentaje_vam": 70},
-                             {"nombre_tarea": "Técnica A", "ejercicios": ["e-nuevo"], "parte_sesion": None, "repeticiones": 6, "km": 0.4, "duracion_descanso": "00:01:30"}]}
+                             {"nombre_tarea": "Técnica A", "ejercicios": ["e-nuevo"], "parte_sesion": None, "repeticiones": 6, "km": 0.4, "duracion_descanso": "00:01:30"}], "p_circuitos": []}
     ok("C12 guarda la sesión con sus tareas de una vez (crear_sesion) y km = 2 + 6 × 0,4", r == [esperado] and not llamadas(pg, "rpc:guardar_semana"), str(r))
     ok("C13 se cierra el diálogo y avisa", not pg.is_visible("#dialogo-sesion") and "«Sesión del " in txt(pg, "#aviso-ok") and "guardada con 2 tareas" in txt(pg, "#aviso-ok"))
 
@@ -498,7 +498,7 @@ with sync_playwright() as p:
     esperado = {"p_id_sesion": "s1", "p_sesion": {"nombre_grupo": "Medio fondo", "fecha_inicio": lunes, "tipo_planificacion": "Semana normal", "nombre_sesion": "Series 6x400", "fecha": hoy, "hora": "23:58", "tipo_sesion": "series", "volumen_km": 4.4},
                 "p_tareas": [{"id_tarea": "t2", "nombre_tarea": "400 m", "ejercicios": ["e-carrera"], "parte_sesion": "parte principal", "repeticiones": 6, "km": 0.4, "porcentaje_vam": 105, "duracion_descanso": "00:01:30"},
                              {"id_tarea": "t1", "nombre_tarea": "skipping + sentadilla", "ejercicios": ["e-skipping", "e-sentadilla"], "parte_sesion": "calentamiento", "repeticiones": None, "km": 2, "porcentaje_vam": 70},
-                             {"nombre_tarea": "comba", "ejercicios": ["e-comba"], "parte_sesion": None, "repeticiones": None}]}
+                             {"nombre_tarea": "comba", "ejercicios": ["e-comba"], "parte_sesion": None, "repeticiones": None}], "p_circuitos": []}
     ok("E12 guarda todo junto con editar_sesion: las tareas de antes conservan su id y la sesión su nombre propio", r == [esperado] and not llamadas(pg, "rpc:crear_sesion"), str(r))
     ok("E13 avisa y deja el teclado en ese día", "actualizada con 3 tareas" in txt(pg, "#aviso-ok") and pg.evaluate("document.activeElement.dataset.anadir") == hoy)
     pg.click("#dias .sesion summary"); botones.nth(0).click(); pg.fill("#ses-fecha", ""); pg.click("#guardar-sesion")
@@ -734,6 +734,71 @@ with sync_playwright() as p:
     ok("31b privacidad.html muestra el correo de contacto y no menciona ningún club",
        "gsimalpenado@gmail.com" in pg.inner_text("main") and pg.get_attribute("a[data-contacto]", "href") == "mailto:gsimalpenado@gmail.com"
        and "tu entrenador" in pg.inner_text("main").lower() and " club." not in pg.inner_text("main"))
+
+    # CIRCUITOS: crear una sesión con uno (js/circuitos.js, migración 014)
+    pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
+    pg.goto(BASE + "planificar.html"); pg.wait_for_selector("#dias .dia"); pg.locator(".boton-mas").nth(2).click()
+    B = lambda n: "#lista-circuitos .bloque-circuito:nth-of-type(%d) " % n
+    chips = lambda n: [c.strip() for c in pg.locator(B(n) + ".chip-tarea").all_inner_texts()]
+    ok("K1 el circuito es opcional: al abrir no hay ninguno", pg.locator("#lista-circuitos > li").count() == 0 and pg.is_visible("#anadir-circuito"))
+    pg.select_option("#lista-tareas select", "e-carrera"); pg.click("#anadir-circuito")
+    ok("K2 «Añadir circuito» trae 3 bloques, 2:00 de descanso y el foco en el nombre",
+       pg.locator(".bloque-circuito").count() == 3 and pg.input_value("#lista-circuitos [data-campo=descanso]") == "2:00" and pg.evaluate("document.activeElement.dataset.campo") == "nombre")
+    ok("K3 cada bloque ofrece las tareas de la sesión con su nombre", chips(1) == ["carrera"] and chips(3) == ["carrera"], str(chips(1)))
+    pg.click("#guardar-sesion"); pg.wait_for_timeout(100)
+    ok("K4 sin nombre ni tareas no se guarda y dice qué falta en cada sitio",
+       not llamadas(pg, "rpc:crear_sesion") and "Escribe el nombre" in txt(pg, "#lista-circuitos [data-error=nombre]")
+       and all("Elige al menos una tarea" in t for t in pg.locator(".bloque-circuito .error-campo").all_inner_texts()) and pg.evaluate("document.activeElement.dataset.campo") == "nombre")
+    pg.fill("#lista-circuitos [data-campo=nombre]", "Fuerza general"); pg.click(B(1) + ">> text=+ Tarea nueva")
+    ok("K5 «Tarea nueva» la añade a la sesión y al bloque, y lleva a rellenarla",
+       pg.locator("#lista-tareas > li").count() == 2 and chips(1) == ["carrera", "1. Tarea 2"] and pg.evaluate("document.activeElement.closest('#lista-tareas > li:nth-child(2)') !== null"), str(chips(1)))
+    pg.select_option("#lista-tareas > li:nth-child(2) select", "e-comba"); pg.locator(B(1) + ".chip-tarea").nth(0).click()
+    ok("K6 el orden es el que se pulsa, el nombre se pone al día y el foco no se pierde",
+       chips(1) == ["2. carrera", "1. comba"] and pg.evaluate("document.activeElement.textContent") == "2. carrera", str(chips(1)))
+    pg.click("#lista-circuitos >> text=Repetir el bloque 1 en todos")
+    ok("K7 repetir el bloque 1 en todos", chips(2) == chips(1) == chips(3), str(chips(3)))
+    pg.locator(B(3) + ".chip-tarea").nth(0).click(); pg.fill("#lista-circuitos [data-campo=bloques]", "2"); dos = pg.locator(".bloque-circuito").count(); pg.fill("#lista-circuitos [data-campo=bloques]", "3")
+    ok("K8 cambiar el número de bloques no pierde lo elegido", dos == 2 and chips(3) == ["carrera", "1. comba"], str(chips(3)))
+    pg.fill("#lista-circuitos [data-campo=bloques]", "21"); pg.fill("#lista-circuitos [data-campo=descanso]", "dos"); pg.click("#guardar-sesion"); pg.wait_for_timeout(100)
+    ok("K9 como mucho 20 bloques, y el descanso como mm:ss", "entre 1 y 20" in txt(pg, "#lista-circuitos [data-error=bloques]") and "mm:ss" in txt(pg, "#lista-circuitos [data-error=descanso]") and not llamadas(pg, "rpc:crear_sesion"))
+    pg.fill("#lista-circuitos [data-campo=bloques]", "3"); pg.fill("#lista-circuitos [data-campo=descanso]", "1:30")
+    pg.click("#lista-tareas > li:nth-child(1) [data-mostrar=km]"); pg.fill("#lista-tareas > li:nth-child(1) [data-campo=km]", "0,4"); pg.click("#lista-tareas > li:nth-child(2) .subir-tarea")
+    sin = pg.evaluate("""[...document.querySelectorAll('dialog[open] input, dialog[open] select')].filter(e => e.offsetParent && !e.labels?.length && !e.getAttribute('aria-label')).map(e => e.id)""")
+    bajos = pg.evaluate("""[...document.querySelectorAll('#lista-circuitos button')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.textContent)""")
+    ok("K10 móvil: campos con etiqueta, botones de 44 px y sin desbordar", not sin and not bajos and pg.evaluate("document.getElementById('dialogo-sesion').scrollWidth <= document.getElementById('dialogo-sesion').clientWidth"), str(sin) + str(bajos))
+    pg.locator("#lista-circuitos").screenshot(path="pruebas/web/capturas/m_circuito.png")
+    pg.click("#guardar-sesion"); pg.wait_for_selector("#aviso-ok:not([hidden])")
+    d = llamadas(pg, "rpc:crear_sesion")[0]
+    ok("K11 se guarda con la posición de cada tarea, aunque se hayan movido",
+       d["p_circuitos"] == [{"nombre_circuito": "Fuerza general", "descanso_entre_bloques": "00:01:30", "bloques": [[1, 2], [1, 2], [1]]}] and [t["nombre_tarea"] for t in d["p_tareas"]] == ["comba", "carrera"], str(d))
+    ok("K12 los km cuentan las veces que se hace la tarea (0,4 en 2 bloques)", d["p_sesion"]["volumen_km"] == 0.8, str(d["p_sesion"]))
+    ok("K13 el aviso lo dice, y sin errores", "2 tareas y 1 circuito." in txt(pg, "#aviso-ok") and not errs, txt(pg, "#aviso-ok") + str(errs))
+
+    # CIRCUITOS: verlo y editarlo
+    pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}}); pg.add_init_script("window.__conCircuito = true")
+    pg.goto(BASE + "planificar.html"); pg.wait_for_selector("#dias .sesion"); pg.click("#dias .sesion summary"); t = txt(pg, "#dias .sesion")
+    ok("K14 la tarjeta enseña el circuito una vez, con los bloques iguales juntos y sin repetir sus tareas fuera",
+       "2 tareas · 1 circuito" in t and "3 bloques · descanso entre bloques 2:00" in t and "Bloques 1–2" in t and "Bloque 3" in t and pg.locator("#dias .tareas > li").count() == 1
+       and [x.split("\n")[0] for x in pg.locator("#dias .tareas-bloque").first.locator("> li").all_inner_texts()] == ["6 × 400 m (carrera)", "skipping + comba"], t)
+    ok("K15 el nombre se escribe tal cual, sin interpretar HTML", "Fuerza <b>general</b>" in t and pg.locator("#dias .circuito b").count() == 0)
+    pg.click("#dias >> text=Editar"); B = lambda n: "#lista-circuitos .bloque-circuito:nth-of-type(%d) " % n
+    chips = lambda n: [c.strip() for c in pg.locator(B(n) + ".chip-tarea").all_inner_texts()]
+    ok("K16 editar trae el circuito como estaba", pg.input_value("#lista-circuitos [data-campo=nombre]") == "Fuerza <b>general</b>" and pg.input_value("#lista-circuitos [data-campo=descanso]") == "2:00"
+       and chips(1) == ["2. skipping + comba", "1. 400 m"] and chips(3) == ["skipping + comba", "1. 400 m"], str(chips(1)) + str(chips(3)))
+    pg.click("#lista-tareas > li:nth-child(2) .quitar-tarea")
+    ok("K17 al quitar una tarea sale de sus bloques", chips(1) == ["1. skipping + comba"] and chips(3) == ["skipping + comba"], str(chips(1)))
+    pg.click("#guardar-sesion"); pg.wait_for_timeout(100)
+    ok("K18 y si un bloque se queda vacío, avisa", "Elige al menos una tarea" in txt(pg, B(3) + ".error-campo") and pg.evaluate("document.activeElement.textContent") == "skipping + comba" and not llamadas(pg, "rpc:editar_sesion"))
+    pg.click(B(3) + ">> text=Igual que el bloque 2"); pg.click("#guardar-sesion"); pg.wait_for_selector("#aviso-ok:not([hidden])"); d = llamadas(pg, "rpc:editar_sesion")[-1]["p_circuitos"]
+    ok("K19 se guarda el mismo circuito con sus cambios", d == [{"id_circuito": "c-1", "nombre_circuito": "Fuerza <b>general</b>", "descanso_entre_bloques": "00:02:00", "bloques": [[1], [1], [1]]}], str(d))
+    pg.click("#dias .sesion summary"); pg.click("#dias >> text=Editar"); pg.click(".quitar-circuito"); foco = pg.evaluate("document.activeElement.id"); pg.click("#guardar-sesion"); pg.wait_for_selector("dialog[open]", state="detached")
+    ok("K20 quitar el circuito lo borra y deja las tareas", llamadas(pg, "rpc:editar_sesion")[-1]["p_circuitos"] == [] and len(llamadas(pg, "rpc:editar_sesion")[-1]["p_tareas"]) == 2 and foco == "anadir-circuito" and not errs, str(errs))
+
+    # CIRCUITOS: el atleta
+    pg, errs = nueva(b, sesion={"user": {"id": "u-atleta", "email": "atleta@x.es"}}); pg.add_init_script("window.__conCircuito = true")
+    pg.goto(BASE + "atleta.html"); pg.wait_for_selector("#dias .circuito"); t = txt(pg, "#dias .sesion").replace("\xa0", " ")
+    ok("K21 el atleta ve el circuito con sus objetivos, sin poder cambiarlo y sin desbordar", "Fuerza <b>general</b>" in t and "18,2 km/h" in t and pg.locator("#dias .circuito button").count() == 0
+       and pg.evaluate("document.documentElement.scrollWidth <= innerWidth") and not errs, t + str(errs))
 
     # ACCESIBILIDAD
     for pagina in ["index.html", "index.html?codigo=ATL123"]:

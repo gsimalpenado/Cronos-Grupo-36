@@ -182,8 +182,8 @@ reset role;
 
 -- 9. Sin sesión iniciada no se puede ni llamar
 do $$ begin
-  assert not has_function_privilege('anon', 'public.editar_sesion(uuid, jsonb, jsonb)', 'execute'), 'anon puede usarla';
-  assert not has_function_privilege('anon', 'public.crear_sesion(jsonb, jsonb)', 'execute'), 'anon puede usar crear_sesion';
+  assert not has_function_privilege('anon', 'public.editar_sesion(uuid, jsonb, jsonb, jsonb)', 'execute'), 'anon puede usarla';
+  assert not has_function_privilege('anon', 'public.crear_sesion(jsonb, jsonb, jsonb)', 'execute'), 'anon puede usar crear_sesion';
   assert (select relrowsecurity from pg_class where oid = 'public.tareas_ejercicios'::regclass), 'tareas_ejercicios sin RLS';
   raise notice 'OK 9: sin iniciar sesión no se puede usar';
 end $$;

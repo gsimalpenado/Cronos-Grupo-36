@@ -85,6 +85,15 @@
   const tareasDe = (sesion) => enOrden(sesion.tareas);
   const ejerciciosDe = (tarea) => enOrden(tarea.tareas_ejercicios).map((x) => x.ejercicios).filter(Boolean);
 
+  // Circuitos de una sesión (migración 014): [{ id_circuito, nombre_circuito, descanso_entre_bloques, bloques: [[tarea, …], …] }]
+  function circuitosDe(sesion) {
+    const deId = new Map(tareasDe(sesion).map((t) => [t.id_tarea, t]));
+    return (sesion.sesiones_circuitos || []).map((x) => x.circuitos).filter(Boolean).map((c) => ({
+      ...c, bloques: Array.from({ length: c.numero_bloques }, (_, i) =>
+        enOrden(c.circuitos_tareas.filter((x) => x.bloque === i + 1)).map((x) => deId.get(x.id_tarea)).filter(Boolean)),
+    })).filter((c) => c.bloques.some((b) => b.length)).sort((a, b) => a.nombre_circuito.localeCompare(b.nombre_circuito, "es"));
+  }
+
   // Desplegable «Cómo se hace» con las indicaciones y el vídeo del ejercicio
   // (null si el ejercicio no tiene ninguna de las dos cosas)
   function comoSeHace(ejercicio) {
@@ -102,6 +111,51 @@
     return det;
   }
 
+  // Una tarea con sus datos, el objetivo del atleta y cómo se hacen sus ejercicios
+  function filaTarea(t, objetivo) {
+    const tarea = el("li");
+    const ejercicios = ejerciciosDe(t), unico = ejercicios.length === 1 ? ejercicios[0] : null;
+    tarea.append(el("span", [t.repeticiones ? t.repeticiones + " ×" : null, t.nombre_tarea,
+      unico && unico.nombre_ejercicio !== t.nombre_tarea ? "(" + unico.nombre_ejercicio + ")" : null].filter(Boolean).join(" "), "tarea-nombre"));
+    const kmT = valor(t.tareas_km, "km"), vam = valor(t.tareas_vam, "porcentaje_vam"), rm = valor(t.tareas_1rm, "porcentaje_1rm");
+    const dur = formatoDuracion(valor(t.tareas_duracion, "duracion")), desc = formatoDuracion(valor(t.tareas_descansos, "duracion_descanso"));
+    const datos = [t.parte_sesion, kmT != null ? formatoKm(kmT) + " km" : null, dur, vam != null ? formatoKm(vam) + " % VAM" : null,
+                   rm != null ? formatoKm(rm) + " % 1RM" : null, desc ? "descanso " + desc : null].filter(Boolean);
+    if (datos.length) tarea.append(el("span", datos.join(" · "), "tarea-datos"));
+    const suyo = objetivo && objetivo(t);
+    if (suyo) tarea.append(suyo);
+    if (unico) {
+      const como = comoSeHace(unico);
+      if (como) tarea.append(como);
+    } else if (ejercicios.length) {
+      // Varios ejercicios: la lista, en el orden en que se hacen
+      const lista = el("ul", null, "ejercicios-tarea");
+      for (const e of ejercicios) {
+        const fila = el("li", e.nombre_ejercicio), como = comoSeHace(e);
+        if (como) fila.append(como);
+        lista.append(fila);
+      }
+      tarea.append(lista);
+    }
+    return tarea;
+  }
+
+  // Un circuito con las tareas de cada bloque. Los bloques seguidos que son
+  // iguales salen juntos («Bloques 1–3»), como en el artefacto.
+  function filaCircuito(c, objetivo) {
+    const li = el("li", null, "circuito"), n = c.bloques.length, descanso = formatoDuracion(c.descanso_entre_bloques);
+    li.append(el("span", "Circuito · " + c.nombre_circuito, "tarea-nombre"),
+      el("span", [n + (n === 1 ? " bloque" : " bloques"), descanso && n > 1 ? "descanso entre bloques " + descanso : null].filter(Boolean).join(" · "), "tarea-datos"));
+    const iguales = (a, b) => a.length === b.length && a.every((t, i) => t === b[i]);
+    for (let i = 0, fin; i < n; i = fin) {
+      for (fin = i + 1; fin < n && iguales(c.bloques[i], c.bloques[fin]);) fin++;
+      const ol = el("ol", null, "tareas-bloque");
+      for (const t of c.bloques[i]) ol.append(filaTarea(t, objetivo));
+      li.append(el("span", fin - i === 1 ? "Bloque " + (i + 1) : "Bloques " + (i + 1) + "–" + fin, "bloque-titulo"), ol);
+    }
+    return li;
+  }
+
   // Una sesión con todas sus tareas. La usan el panel del atleta, el inicio
   // del entrenador y Planificación.
   //   conGrupo: true → añade el grupo (el entrenador puede tener varios)
@@ -115,39 +169,19 @@
     const sum = el("summary");
     if (x.hora) sum.append(el("span", x.hora.slice(0, 5), "sesion-hora"));
     sum.append(el("strong", x.nombre_sesion));
-    const tareas = tareasDe(x), n = tareas.length;
-    sum.append(el("span", [conGrupo ? x.nombre_grupo : null, n + (n === 1 ? " tarea" : " tareas"), x.tipo_sesion,
+    const tareas = tareasDe(x), n = tareas.length, circuitos = circuitosDe(x);
+    sum.append(el("span", [conGrupo ? x.nombre_grupo : null, n + (n === 1 ? " tarea" : " tareas"), circuitos.length ? circuitos.length + (circuitos.length === 1 ? " circuito" : " circuitos") : null, x.tipo_sesion,
       x.volumen_km ? formatoKm(x.volumen_km) + " km" : null].filter(Boolean).join(" · "), "muted sesion-datos"));
     det.append(sum);
 
+    // Las tareas sueltas y, donde va su primera tarea, cada circuito
     const ol = el("ol", null, "tareas tareas-atleta");
-    for (const t of tareas) {
-      const tarea = el("li");
-      const ejercicios = ejerciciosDe(t), unico = ejercicios.length === 1 ? ejercicios[0] : null;
-      tarea.append(el("span", [t.repeticiones ? t.repeticiones + " ×" : null, t.nombre_tarea,
-        unico && unico.nombre_ejercicio !== t.nombre_tarea ? "(" + unico.nombre_ejercicio + ")" : null].filter(Boolean).join(" "), "tarea-nombre"));
-      const kmT = valor(t.tareas_km, "km"), vam = valor(t.tareas_vam, "porcentaje_vam"), rm = valor(t.tareas_1rm, "porcentaje_1rm");
-      const dur = formatoDuracion(valor(t.tareas_duracion, "duracion")), desc = formatoDuracion(valor(t.tareas_descansos, "duracion_descanso"));
-      const datos = [t.parte_sesion, kmT != null ? formatoKm(kmT) + " km" : null, dur, vam != null ? formatoKm(vam) + " % VAM" : null,
-                     rm != null ? formatoKm(rm) + " % 1RM" : null, desc ? "descanso " + desc : null].filter(Boolean);
-      if (datos.length) tarea.append(el("span", datos.join(" · "), "tarea-datos"));
-      const suyo = objetivo && objetivo(t);
-      if (suyo) tarea.append(suyo);
-      if (unico) {
-        const como = comoSeHace(unico);
-        if (como) tarea.append(como);
-      } else if (ejercicios.length) {
-        // Varios ejercicios: la lista, en el orden en que se hacen
-        const lista = el("ul", null, "ejercicios-tarea");
-        for (const e of ejercicios) {
-          const fila = el("li", e.nombre_ejercicio), como = comoSeHace(e);
-          if (como) fila.append(como);
-          lista.append(fila);
-        }
-        tarea.append(lista);
-      }
-      ol.append(tarea);
-    }
+    const enCircuito = new Set(circuitos.flatMap((c) => c.bloques.flat()));
+    const primera = (c) => Math.min(...c.bloques.flat().map((t) => tareas.indexOf(t)));
+    tareas.forEach((t, i) => {
+      if (!enCircuito.has(t)) ol.append(filaTarea(t, objetivo));
+      for (const c of circuitos) if (primera(c) === i) ol.append(filaCircuito(c, objetivo));
+    });
     det.append(ol);
     if (acciones.length) {
       const caja = el("div", null, "acciones acciones-sesion");
@@ -162,8 +196,9 @@
   const CAMPOS_SESION = "id_sesion, nombre_sesion, fecha, hora, tipo_sesion, volumen_km, nombre_grupo, " +
     "tareas(id_tarea, orden, nombre_tarea, parte_sesion, repeticiones, " +
     "tareas_ejercicios(orden, ejercicios(id_ejercicio, nombre_ejercicio, indicaciones, video_demostracion)), " +
-    "tareas_km(km), tareas_duracion(duracion), tareas_vam(porcentaje_vam), tareas_1rm(porcentaje_1rm), tareas_descansos(duracion_descanso))";
+    "tareas_km(km), tareas_duracion(duracion), tareas_vam(porcentaje_vam), tareas_1rm(porcentaje_1rm), tareas_descansos(duracion_descanso)), " +
+    "sesiones_circuitos(circuitos(id_circuito, nombre_circuito, numero_bloques, descanso_entre_bloques, circuitos_tareas(id_tarea, bloque, orden)))";
 
   window.Cronos.cal = { aFecha, aTexto, sumarDias, lunesDe, rango, nombreDia, formatoKm, formatoDuracion, pintarDias,
-                        valor, tareasDe, ejerciciosDe, tarjetaSesion, CAMPOS_SESION };
+                        valor, tareasDe, ejerciciosDe, circuitosDe, tarjetaSesion, CAMPOS_SESION };
 })();
