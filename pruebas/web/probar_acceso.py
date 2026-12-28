@@ -219,6 +219,72 @@ with sync_playwright() as p:
        and pg.locator("#mi-vam button, #mi-rm button").count() == 0 and not errs, txt(pg, "#mi-vam") + str(errs))
     pg.screenshot(path="pruebas/web/capturas/m_atleta_tests.png", full_page=True)
 
+    # CATÁLOGO DE EJERCICIOS (entrenador, en el móvil)
+    pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
+    pg.goto(BASE + "ejercicios.html"); pg.wait_for_selector(".ejercicio")
+    lista = lambda: txt(pg, "#lista-ejercicios")
+    tarj = lambda nombre: pg.locator(".ejercicio", has_text=nombre)
+    ok("41 catálogo: ejercicios por categoría, con indicaciones y dónde se usan",
+       txt(pg, "#cuantos") == "4 ejercicios" and "En 2 tareas" in tarj("carrera").first.inner_text() and "En 1 test" in tarj("sentadilla").inner_text()
+       and "Espalda neutra." in lista() and "Sin usar todavía" in tarj("skipping").inner_text() and "Sin categoría" in lista(), lista())
+    ok("41a en uso no se puede borrar; sin usar, sí", tarj("sentadilla").locator("text=Borrar").count() == 0 and tarj("skipping").locator("text=Borrar").count() == 1)
+    ok("41b el vídeo se abre en otra pestaña y un enlace peligroso no se enseña",
+       tarj("sentadilla").locator("a").get_attribute("href") == "https://youtu.be/abc" and tarj("sentadilla").locator("a").get_attribute("target") == "_blank" and tarj("skipping").locator("a").count() == 0)
+    casos = pg.evaluate("""() => { const w = Cronos.enlaceWeb; return [w("youtu.be/abc"), w(" https://a.es/x "), w(""), w("javascript:alert(1)") === undefined, w("hola") === undefined, w("data:text/html,x") === undefined, w("un vídeo") === undefined]; }""")
+    ok("41c qué enlaces valen", casos == ["https://youtu.be/abc", "https://a.es/x", None, True, True, True, True], str(casos))
+    pg.fill("#buscar", "TÉCNICA"); nada = txt(pg, "#cuantos"); pg.fill("#buscar", "cadera"); una = lista(); pg.fill("#buscar", "SENTADÍLLA"); dos = lista(); pg.fill("#buscar", "")
+    ok("41d buscar por nombre o indicaciones, sin fijarse en tildes ni mayúsculas", "Ningún ejercicio" in nada and "skipping" in una and "sentadilla" not in una and "sentadilla" in dos, nada + una + dos)
+    pg.click("#categorias >> text=Fuerza"); pg.wait_for_timeout(50)
+    ok("41e filtrar por categoría", txt(pg, "#cuantos") == "1 ejercicio" and "sentadilla" in lista() and pg.evaluate("document.activeElement.textContent") == "Fuerza · 1")
+    pg.click("#nuevo-ejercicio")
+    ok("41f «Nuevo ejercicio» empieza en la categoría que se está mirando", pg.input_value("#eje-categoria") == "Fuerza")
+    pg.fill("#eje-video", "javascript:alert(1)"); pg.click("#guardar-ejercicio")
+    ok("41g sin nombre y con un enlace que no vale → error en cada campo y no guarda",
+       "Escribe el nombre" in txt(pg, "#eje-nombre-error") and "enlace completo" in txt(pg, "#eje-video-error") and pg.evaluate("document.activeElement.id") == "eje-nombre" and not llamadas(pg, "insert:ejercicios"))
+    pg.fill("#eje-nombre", "Sentadilla"); pg.fill("#eje-video", ""); pg.click("#guardar-ejercicio")
+    ok("41h nombre repetido (aunque cambien las mayúsculas) → error", "Ya tienes un ejercicio" in txt(pg, "#eje-nombre-error") and not llamadas(pg, "insert:ejercicios"))
+    pg.screenshot(path="pruebas/web/capturas/m_ejercicio_nuevo.png")
+    pg.fill("#eje-nombre", "  Saltos   al cajón "); pg.select_option("#eje-categoria", "Pliometría"); pg.fill("#eje-indicaciones", "Aterriza suave."); pg.fill("#eje-video", "youtu.be/salto")
+    pg.click("#guardar-ejercicio"); pg.wait_for_timeout(200)
+    r = llamadas(pg, "insert:ejercicios")
+    ok("41i crear: guarda a nombre del entrenador y se ve aunque hubiera otro filtro puesto",
+       r == [{"dni_entrenador": "22222222J", "nombre_ejercicio": "Saltos al cajón", "categoria": "Pliometría", "indicaciones": "Aterriza suave.", "video_demostracion": "https://youtu.be/salto"}]
+       and "Saltos al cajón" in lista() and txt(pg, "#cuantos") == "5 ejercicios" and "añadido" in txt(pg, "#aviso-ok") and not pg.is_visible("#dialogo-ejercicio"), str(r))
+    tarj("sentadilla").locator("text=Editar").click()
+    ok("41j editar: rellena los datos y avisa de que el nombre cambia en todas partes",
+       pg.input_value("#eje-nombre") == "sentadilla" and pg.input_value("#eje-indicaciones") == "Espalda neutra." and pg.is_visible("#eje-nombre-ayuda"))
+    pg.fill("#eje-nombre", "sentadilla trasera"); pg.click("#guardar-ejercicio"); pg.wait_for_timeout(200)
+    ok("41k cambiar el nombre lo cambia también en las tareas que lo copiaron",
+       llamadas(pg, "update:ejercicios")[0]["nombre_ejercicio"] == "sentadilla trasera" and llamadas(pg, "update:tareas") == [{"nombre_tarea": "sentadilla trasera"}]
+       and "sentadilla trasera" in lista() and pg.evaluate("document.activeElement.dataset.editar") == "e-sentadilla")
+    tarj("skipping").locator("text=Editar").click(); pg.evaluate("window.__falloEjercicios = { code: '42501', message: 'row-level security' }")
+    pg.fill("#eje-indicaciones", "otra cosa"); pg.fill("#eje-video", ""); pg.click("#guardar-ejercicio"); pg.wait_for_timeout(100)
+    ok("41l si la base de datos lo rechaza → aviso y no se pierde lo escrito", pg.is_visible("#ejercicio-error") and pg.input_value("#eje-indicaciones") == "otra cosa")
+    pg.evaluate("window.__falloEjercicios = null"); pg.click("#cancelar-ejercicio")
+    borrar = tarj("skipping").locator("button").nth(1)
+    borrar.click(); una = llamadas(pg, "delete:ejercicios"); borrar.click(); pg.wait_for_timeout(200)
+    ok("41m borrar pide una segunda pulsación", not una and len(llamadas(pg, "delete:ejercicios")) == 1 and "skipping" not in lista() and "borrado" in txt(pg, "#aviso-ok"))
+    ok("41n móvil: nada se sale y todo mide al menos 44 px",
+       pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and not pg.evaluate("[...document.querySelectorAll('main button, main input, main a.enlace-video')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).length"))
+    pg.screenshot(path="pruebas/web/capturas/m_ejercicios.png", full_page=True)
+    ok("41o sin errores de JavaScript (ejercicios)", not errs, str(errs))
+    pg.goto(BASE + "tests.html"); pg.wait_for_selector("#valores .historial"); pg.click("#elegir-tipo >> text=1RM")
+    ok("41p en el test 1RM salen primero los ejercicios de fuerza", pg.evaluate("[...document.querySelectorAll('#test-ejercicio optgroup')].map(g => g.label + ':' + g.children.length).join()") == "Fuerza:1,Otros ejercicios:3")
+    pg, errs = nueva(b, movil=False, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
+    pg.goto(BASE + "ejercicios.html"); pg.wait_for_selector(".ejercicio"); pg.screenshot(path="pruebas/web/capturas/pc_ejercicios.png", full_page=True)
+    pg.goto(BASE + "entrenador.html"); pg.wait_for_timeout(300)
+    ok("41q acceso rápido al catálogo desde el inicio", pg.get_attribute("text=Catálogo de ejercicios", "href") == "ejercicios.html")
+    pg, errs = nueva(b, sesion={"user": {"id": "u-nuevo", "email": "nuevo@x.es"}})
+    pg.goto(BASE + "ejercicios.html"); pg.wait_for_timeout(300)
+    ok("41r catálogo vacío → explica cómo empezar", "Aún no tienes ejercicios" in txt(pg, "#cuantos") and not errs, str(errs))
+    pg, errs = nueva(b, sesion={"user": {"id": "u-atleta", "email": "atleta@x.es"}})
+    pg.goto(BASE + "atleta.html"); pg.wait_for_selector(".como-se-hace"); pg.click(".como-se-hace summary")
+    ok("41s el atleta abre «Cómo se hace» en su tarea y ve indicaciones y vídeo (solo si el ejercicio los tiene)",
+       pg.locator(".como-se-hace").count() == 1 and "Zancada amplia." in txt(pg, ".como-se-hace") and pg.get_attribute(".como-se-hace a", "href") == "https://youtu.be/xyz" and not errs, str(errs))
+    pg.screenshot(path="pruebas/web/capturas/m_atleta_como_se_hace.png")
+    pg.goto(BASE + "ejercicios.html"); pg.wait_for_timeout(400)
+    ok("41t un atleta no puede abrir el catálogo", pg.url.endswith("atleta.html"))
+
     # ENTRENADOR RECIÉN REGISTRADO (sin grupos), en el móvil
     pg, errs = nueva(b, sesion={"user": {"id": "u-nuevo", "email": "nuevo@x.es"}})
     pg.goto(BASE + "entrenador.html"); pg.wait_for_timeout(600)

@@ -20,6 +20,8 @@ El atleta ve un **calendario de la semana**, igual que el del entrenador en
   sus tareas con todos sus datos: repeticiones, ejercicio, parte de la sesión,
   km, duración, % VAM, % 1RM y descanso. Las de hoy salen abiertas.
 
+- En cada tarea, **«Cómo se hace»** abre las indicaciones y el vídeo del ejercicio,
+  si los tiene (ver `docs/ejercicios.md`).
 - Debajo, **«Tus tests»**: su última VAM, su último 1RM de cada ejercicio y el
   historial (ver `docs/tests.md`).
 

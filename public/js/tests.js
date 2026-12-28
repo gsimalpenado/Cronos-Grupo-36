@@ -291,7 +291,15 @@
   function pintarEjercicios(elegido) {
     const sel = $("test-ejercicio");
     sel.replaceChildren(new Option(estado.ejercicios.length ? "Elige un ejercicio" : "Aún no tienes ejercicios: pulsa «Nuevo»", ""));
-    for (const e of estado.ejercicios) sel.add(new Option(e.nombre_ejercicio, e.id_ejercicio));
+    // El 1RM es una prueba de fuerza: esos ejercicios salen primero
+    for (const [titulo, grupo] of [["Fuerza", estado.ejercicios.filter((e) => e.categoria === "Fuerza")],
+                                   ["Otros ejercicios", estado.ejercicios.filter((e) => e.categoria !== "Fuerza")]]) {
+      if (!grupo.length) continue;
+      const og = el("optgroup");
+      og.label = titulo;
+      for (const e of grupo) og.append(new Option(e.nombre_ejercicio, e.id_ejercicio));
+      sel.append(og);
+    }
     sel.value = elegido || "";
   }
 
@@ -307,8 +315,8 @@
     if (!ejercicio) {
       boton.disabled = true;
       const { data, error } = await db.from("ejercicios")
-        .insert({ dni_entrenador: estado.cuenta.perfil.dni, nombre_ejercicio: nombre })
-        .select("id_ejercicio, nombre_ejercicio").single();
+        .insert({ dni_entrenador: estado.cuenta.perfil.dni, nombre_ejercicio: nombre, categoria: "Fuerza" })
+        .select("id_ejercicio, nombre_ejercicio, categoria").single();
       boton.disabled = false;
       if (error) { errorCampo(campo, caja, "No se ha podido crear: " + error.message); return campo.focus(); }
       ejercicio = data;
@@ -334,7 +342,7 @@
     const [g, a, e] = await Promise.all([
       grupos.order("nombre_grupo"),
       db.from("atletas").select("dni_atleta, nombre_apellidos, nombre_grupo").order("nombre_apellidos"),
-      db.from("ejercicios").select("id_ejercicio, nombre_ejercicio").eq("dni_entrenador", dni).order("nombre_ejercicio"),
+      db.from("ejercicios").select("id_ejercicio, nombre_ejercicio, categoria").eq("dni_entrenador", dni).order("nombre_ejercicio"),
     ]);
     const error = g.error || a.error || e.error;
     if (error) return avisoGeneral("No se han podido cargar tus datos: " + error.message);
