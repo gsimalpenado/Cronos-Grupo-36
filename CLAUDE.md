@@ -44,7 +44,8 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 | `atleta.html` | Panel del atleta: saludo, tarjeta «Tu grupo de entrenamiento» y calendario semanal (solo lectura) con todas sus sesiones y tareas, y «Tus tests» (`docs/atleta.md`) |
 | `js/calendario.js` | Común a los calendarios (planificar, inicio del entrenador y atleta): fechas, los 7 días y la tarjeta de sesión (`Cronos.cal`) |
 | `entrenador.html` + `js/inicio-entrenador.js` | Inicio del entrenador o admin: saludo y estado del día, calendario de la semana con las sesiones de sus grupos, resumen, accesos rápidos; debajo, solicitudes, «Mis grupos» y códigos de invitación (`docs/inicio-entrenador.md`) |
-| `mis-atletas.html` | Lista de los atletas del entrenador, por grupo (solo lectura) |
+| `mis-atletas.html` + `js/mis-atletas.js` | Lista de los atletas por grupo y ficha de cada uno: datos, tests, semana y competiciones. «Editar ficha» cambia sus datos o su grupo (`docs/ficha-atleta.md`) |
+| `js/semana-atleta.js` | Común a `atleta.html` y la ficha: la semana de un atleta con sus objetivos (`Cronos.semanaAtleta`) |
 | `ejercicios.html` + `js/ejercicios.js` | Catálogo de ejercicios del entrenador: buscar, filtrar por categoría, crear, editar y borrar (`docs/ejercicios.md`) |
 | `tests.html` + `js/tests.js` | Tests VAM y 1RM: el entrenador apunta resultados de varios atletas, ve el historial y borra (`docs/tests.md`) |
 | `js/valores-tests.js` | Común a `tests.html`, `planificar.html` y `atleta.html`: fórmulas de VAM y 1RM, último test de cada atleta y su objetivo en una tarea, del % al ritmo o los kg (`Cronos.tests`). El objetivo se calcula, no se guarda |
@@ -75,7 +76,7 @@ aquí ni en ningún archivo del repositorio.
 Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`,
 `004_seguridad_por_rol`, `005_entrenadores_sin_club`, `006_obligatoriedad`,
 `007_reglas_del_modelo_ec`, `008_semanas_numero_y_fin`, `009_crear_sesion`,
-`010_ejercicios_categoria_e_indicaciones`, `011_tareas_con_varios_ejercicios`.
+`010_ejercicios_categoria_e_indicaciones`, `011_tareas_con_varios_ejercicios`, `012_semanas_al_entrar_en_un_grupo`.
 
 El registro público («Allow new users to sign up») ya **se puede activar** cuando
 esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuenta
@@ -198,6 +199,13 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
   las que no lo llevan son nuevas y las que faltan se borran.
 - Al pintar, ordenar con `Cronos.cal.tareasDe(sesion)` y `Cronos.cal.ejerciciosDe(tarea)`.
 - Pruebas: `supabase/pruebas/011_pruebas.sql`.
+
+### Semanas al entrar en un grupo (migración 012)
+
+- Al crear un atleta o cambiar su `nombre_grupo`, un trigger ajusta `atletas_semanas`: quita
+  las de otros grupos y le apunta a la actual y las futuras, salvo si hay varias a la vez.
+  La web solo cambia `atletas.nombre_grupo`.
+- Pruebas: `supabase/pruebas/012_pruebas.sql`.
 
 ## Reglas para Claude
 

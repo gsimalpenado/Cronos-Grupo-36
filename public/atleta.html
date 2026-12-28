@@ -67,15 +67,14 @@
   <script src="js/panel.js"></script>
   <script src="js/calendario.js"></script>
   <script src="js/valores-tests.js"></script>
+  <script src="js/semana-atleta.js"></script>
   <script>
     // Panel del atleta: calendario de la semana con todas sus sesiones.
     // Las políticas RLS hacen que solo lleguen las semanas y sesiones de SU grupo.
     (async function () {
       const { db, $, abrirPanel, hoyTexto, fechaLarga, el, avisoGeneral } = window.Cronos;
-      const { sumarDias, lunesDe, rango, formatoKm, pintarDias, valor, tarjetaSesion, CAMPOS_SESION } = window.Cronos.cal;
+      const { valor } = window.Cronos.cal;
       const cuenta = await abrirPanel("atleta");
-
-      let lunes = lunesDe(hoyTexto());
 
       // Saludo: fecha de hoy y «Hola, Carmen»
       const hoyLargo = fechaLarga(hoyTexto());
@@ -98,76 +97,25 @@
         $("grupo-entrenador").textContent = entrenador ? "Entrena: " + entrenador : "Sin entrenador asignado";
       }
 
-      $("semana-anterior").addEventListener("click", () => { lunes = sumarDias(lunes, -7); cargarSemana(); });
-      $("semana-siguiente").addEventListener("click", () => { lunes = sumarDias(lunes, 7); cargarSemana(); });
-      $("ir-hoy").addEventListener("click", () => { lunes = lunesDe(hoyTexto()); cargarSemana(); });
-      // Sus tests hacen falta también en la semana, para calcular su ritmo y sus kg
-      const misTests = Promise.all([cargarTests("vam", $("mi-vam")), cargarTests("rm", $("mi-rm"))]);
-      cargarSemana();
-
-      // «Tu objetivo» en una tarea con % VAM o % 1RM
-      function cajaObjetivo(tarea, valores) {
-        const o = window.Cronos.tests.objetivo(tarea, valores);
-        if (!o) return null;
-        const caja = el("div", null, "objetivo");
-        caja.append(el("span", "Tu objetivo", "objetivo-titulo"));
-        for (const texto of o.textos) caja.append(el("strong", texto));
-        if (o.faltan.includes("VAM")) caja.append(el("span", "Sin test VAM: haz uno para ver tu ritmo."));
-        if (o.faltan.includes("1RM")) caja.append(el("span", "Sin test 1RM: haz uno para ver tus kg."));
-        return caja;
-      }
-
+      // Sus tests hacen falta también en la semana, para calcular su ritmo y sus kg.
       // Se filtra por su DNI porque, si además es entrenador, las políticas
       // RLS también le dejan ver los tests de sus atletas.
-      // Devuelve sus tests (null si no se han podido cargar).
-      async function cargarTests(tipo, caja) {
-        const { TIPOS, actuales, ordenar, filaTest, fechaCorta, nombreEjercicio } = window.Cronos.tests;
-        const { tabla, campos, clave, resultado } = TIPOS[tipo];
-        const { data, error } = await db.from(tabla).select(campos).eq("dni_atleta", cuenta.perfil.dni).order("fecha", { ascending: false });
-        caja.replaceChildren();
-        if (error) { caja.append(el("p", "No se han podido cargar tus tests: " + error.message, "aviso error")); return null; }
-        if (!data.length) { caja.append(el("p", "Todavía no tienes ningún test. Los apunta tu entrenador.", "muted sin-margen")); return data; }
-        for (const t of actuales(tipo, data)) {
-          const p = el("p", null, "mi-valor");
-          if (tipo === "rm") p.append(el("span", nombreEjercicio(t)));
-          p.append(el("strong", resultado(t)), el("span", fechaCorta(t.fecha), "muted"));
-          caja.append(p);
-        }
-        const det = el("details", null, "historial");
-        const ul = el("ul", null, "lista-tests");
-        for (const t of ordenar(data, clave)) ul.append(filaTest(tipo, t));
-        det.append(el("summary", "Ver historial (" + data.length + ")"), ul);
-        caja.append(det);
-        return data;
-      }
+      const { tarjetaTests, valoresDeTarjetas } = window.Cronos.tests;
+      const sinTests = "Todavía no tienes ningún test. Los apunta tu entrenador.";
+      const valores = valoresDeTarjetas([
+        tarjetaTests($("mi-vam"), "vam", cuenta.perfil.dni, sinTests),
+        tarjetaTests($("mi-rm"), "rm", cuenta.perfil.dni, sinTests),
+      ]);
 
-      async function cargarSemana() {
-        const domingo = sumarDias(lunes, 6);
-        // Cada parámetro de una tarea está en su tabla (migración 007): llega como objeto o null
-        const [ses, sem, [vam, rm]] = await Promise.all([
-          db.from("sesiones")
-            .select(CAMPOS_SESION)
-            .gte("fecha", lunes).lte("fecha", domingo).order("fecha").order("hora"),
-          db.from("semanas").select("fecha_inicio, fecha_fin, tipo_planificacion, numero_semana").lte("fecha_inicio", domingo).gte("fecha_fin", lunes),
-          misTests,
-        ]);
-        if (ses.error || sem.error) return avisoGeneral("No se ha podido cargar tu semana: " + (ses.error || sem.error).message);
-        const sesiones = ses.data.filter((x) => x.fecha >= lunes && x.fecha <= domingo);
-        const semanas = sem.data.filter((s) => s.fecha_inicio <= domingo && s.fecha_fin >= lunes);
-
-        // Cabecera: «Semana 2 · 7 – 13 dic» y resumen
-        const principal = semanas[0];
-        $("titulo-semana").textContent = (principal ? "Semana " + principal.numero_semana + " · " : "") + rango(lunes, domingo);
-        const km = sesiones.reduce((suma, x) => suma + Number(x.volumen_km || 0), 0);
-        const partes = [semanas.length ? semanas.map((s) => s.tipo_planificacion).join(" / ") : null,
-                        sesiones.length ? sesiones.length + (sesiones.length === 1 ? " sesión" : " sesiones") : "Tu entrenador aún no ha planificado esta semana",
-                        km ? formatoKm(km) + " km" : null].filter(Boolean);
-        $("resumen-semana").textContent = partes.join(" · ");
-        $("ir-hoy").hidden = lunes === lunesDe(hoyTexto());
-
-        const valores = vam && rm ? window.Cronos.tests.valoresDe(vam, rm) : null;
-        pintarDias($("dias"), { lunes, sesiones, tarjeta: (x) => tarjetaSesion(x, { objetivo: valores && ((t) => cajaObjetivo(t, valores)) }) });
-      }
+      // Su semana (js/semana-atleta.js). Se pide la de SU grupo porque, si además
+      // es entrenador, también recibiría las de los grupos que entrena
+      window.Cronos.semanaAtleta({
+        alFallar: avisoGeneral,
+        sinPlanificar: "Tu entrenador aún no ha planificado esta semana",
+        tituloObjetivo: "Tu objetivo",
+        faltaVam: "Sin test VAM: haz uno para ver tu ritmo.",
+        falta1rm: "Sin test 1RM: haz uno para ver tus kg.",
+      }).ver({ grupo: ficha.data ? ficha.data.nombre_grupo : null, valores });
     })();
   </script>
 </body>

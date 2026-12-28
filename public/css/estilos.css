@@ -310,6 +310,19 @@ dialog#dialogo-sesion::backdrop, .dialogo::backdrop { background: rgba(22, 19, 3
 .mi-valor { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; margin: 0 0 .5rem; }
 .mi-valor strong { font-size: 1.5rem; }
 
+/* ---------- Mis atletas y ficha del atleta (mis-atletas.html) ---------- */
+.fila-atleta { width: 100%; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem 1rem;
+  border: 1px solid var(--linea); border-radius: .8rem; background: #fff; color: var(--tinta); font: inherit; text-align: left; cursor: pointer; }
+.fila-atleta:hover { border-color: var(--marca); }
+.fila-atleta > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.fila-atleta .vam-atleta { flex: none; text-align: right; font-size: .9rem; }
+.lista-atletas > li { padding: 0; border: 0; }
+.ficha-datos { margin-bottom: 1rem; }
+#ficha-nombre { overflow-wrap: anywhere; }
+#fic-dni { background: var(--fondo); color: var(--gris); }
+.nav-semana-titulo h3 { margin: 0 0 .15rem; font-size: 1.25rem; }
+.datos-competicion { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 0; }
+
 @media (min-width: 40rem) {
   .ejercicio { grid-template-columns: 1fr auto; }
   .rejilla-2 { grid-template-columns: 1fr 1fr; }

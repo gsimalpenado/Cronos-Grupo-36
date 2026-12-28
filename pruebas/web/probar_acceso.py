@@ -152,6 +152,52 @@ with sync_playwright() as p:
        and "Hugo Corredor" in txt(pg, "#lista-atletas") and "femenino · sub18" in txt(pg, "#lista-atletas") and "años" in txt(pg, "#lista-atletas"))
     ok("14i sin errores de JavaScript (mis atletas)", not errs, str(errs))
 
+    # FICHA DEL ATLETA: datos, tests, semana, competiciones y cambio de grupo (función 5)
+    pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
+    pg.goto(BASE + "mis-atletas.html"); pg.wait_for_selector(".fila-atleta")
+    ok("F1 la lista enseña la última VAM de cada atleta", "17,38" in pg.inner_text(".fila-atleta >> nth=0") and "VAM" not in pg.inner_text(".fila-atleta >> nth=1"), txt(pg, "#lista-atletas"))
+    pg.screenshot(path="pruebas/web/capturas/m_mis_atletas.png", full_page=True)
+    pg.click(".fila-atleta >> text=Lucía"); pg.wait_for_selector("#ficha-vam .historial"); pg.wait_for_selector("#dias .objetivo"); pg.wait_for_selector("#ficha-competiciones .lista")
+    ficha = lambda: txt(pg, "#vista-ficha").replace("\xa0", " ")
+    ok("F2 su ficha: datos, tests, semana con su ritmo, y la lista ya no se ve",
+       txt(pg, "#ficha-nombre") == "Lucía Atleta" and "Grupo: Medio fondo" in ficha() and "1 mar 2008" in ficha() and "17,38 km/h" in txt(pg, "#ficha-vam") and "90,56 kg" in txt(pg, "#ficha-rm")
+       and "Su objetivo" in ficha() and "400 m en 1:19" in ficha() and "Semana 2" in txt(pg, "#titulo-semana") and not pg.is_visible("#vista-lista"), ficha())
+    comp = pg.locator("#ficha-competiciones .lista > li").all_inner_texts()
+    ok("F3 competiciones: la próxima con dorsal, bus y alojamiento; la pasada con resultado y puesto",
+       len(comp) == 2 and all(t in comp[0] for t in ["Gallego de pista 2099", "Ourense", "Dorsal 45", "Bus: sí", "Alojamiento: no ofertado", "800 m"])
+       and "4000 m sub18: 14:32 · 3.º" in comp[1] and "Dorsal" not in comp[1], str(comp))
+    ok("F4 el DNI no va en la dirección, el foco va al nombre y «Apuntar tests» abre su grupo",
+       "11111111H" not in pg.url and pg.evaluate("document.activeElement.id") == "ficha-nombre" and pg.get_attribute("#apuntar-test", "href") == "tests.html?grupo=Medio%20fondo")
+    ok("F5 móvil: nada se sale", pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
+    pg.screenshot(path="pruebas/web/capturas/m_ficha.png", full_page=True)
+    pg.click("#editar-ficha")
+    ok("F6 editar: sale con sus datos, respeta su categoría y el DNI no se puede cambiar",
+       [pg.input_value("#fic-" + c) for c in ["nombre", "nacimiento", "sexo", "categoria", "grupo"]] == ["Lucía Atleta", "2008-03-01", "femenino", "sub18", "Medio fondo"]
+       and pg.get_attribute("#fic-dni", "readonly") is not None and not pg.is_visible("#aviso-cambio-grupo"))
+    pg.fill("#fic-nombre", " "); pg.fill("#fic-nacimiento", "2099-01-01"); pg.click("#guardar-ficha")
+    ok("F7 sin nombre o con una fecha futura → error en cada campo, foco en el primero y no guarda",
+       "Escribe el nombre" in txt(pg, "#err-fic-nombre") and "Revisa la fecha" in txt(pg, "#err-fic-nacimiento") and pg.evaluate("document.activeElement.id") == "fic-nombre" and not llamadas(pg, "update:atletas"))
+    pg.fill("#fic-nombre", "Lucía Atleta Ruiz"); pg.fill("#fic-nacimiento", "2008-03-02"); pg.select_option("#fic-categoria", "Sub-20"); pg.select_option("#fic-grupo", "Fondo")
+    ok("F8 al elegir otro grupo avisa de lo que pasa con sus semanas", "Dejará de seguir las semanas de «Medio fondo»" in txt(pg, "#aviso-cambio-grupo"))
+    pg.screenshot(path="pruebas/web/capturas/m_editar_ficha.png")
+    pg.evaluate("window.__falloFicha = { code: '42501', message: 'rls' }"); pg.click("#guardar-ficha"); pg.wait_for_selector("#ficha-error:not([hidden])"); sin_permiso = txt(pg, "#ficha-error")
+    pg.evaluate("window.__falloFicha = null; window.__atletaAjeno = true"); pg.click("#guardar-ficha"); pg.wait_for_selector("#ficha-error:has-text('No se ha guardado')")
+    ok("F9 si la base de datos no lo deja, lo dice y no se pierde lo escrito", "No tienes permiso" in sin_permiso and pg.input_value("#fic-nombre") == "Lucía Atleta Ruiz")
+    pg.evaluate("window.__atletaAjeno = false"); pg.click("#guardar-ficha"); pg.wait_for_selector("#aviso-ok:not([hidden])"); pg.wait_for_function("document.getElementById('resumen-semana').textContent === 'Sin sesiones esta semana'")
+    ok("F10 guarda los datos y el grupo nuevo, y la ficha enseña la semana de ese grupo",
+       llamadas(pg, "update:atletas")[-1] == {"nombre_apellidos": "Lucía Atleta Ruiz", "fecha_nacimiento": "2008-03-02", "sexo": "femenino", "categoria_deportiva": "Sub-20", "nombre_grupo": "Fondo"}
+       and "Ahora entrena en «Fondo»" in txt(pg, "#aviso-ok") and "Grupo: Fondo" in ficha() and pg.locator("#dias .sesion").count() == 0, ficha())
+    pg.click("#volver-lista"); pg.wait_for_selector("#vista-lista:not([hidden])")
+    ok("F11 «← Mis atletas» vuelve a la lista, ya con su grupo nuevo", "Lucía Atleta Ruiz" in pg.locator("#lista-atletas .tarjeta", has_text="Fondo").last.inner_text() and not pg.is_visible("#vista-ficha"), txt(pg, "#lista-atletas"))
+    pg.click(".fila-atleta >> text=Hugo"); pg.wait_for_selector("#ficha-competiciones >> text=No participa"); pg.reload(); pg.wait_for_selector("#vista-ficha:not([hidden])")
+    ok("F12 al recargar sigue en la misma ficha; sin tests ni competiciones, lo dice",
+       txt(pg, "#ficha-nombre") == "Hugo Corredor" and "Todavía no tiene ningún test" in txt(pg, "#ficha-vam"))
+    pg.go_back(); pg.wait_for_selector("#vista-lista:not([hidden])")
+    pg.evaluate("window.__falloTests = true; window.__falloCompeticiones = { message: 'x' }"); pg.click(".fila-atleta >> text=Lucía"); pg.wait_for_selector("#ficha-competiciones .error"); pg.wait_for_selector("#dias .sesion")
+    ok("F13 si fallan los tests o las competiciones, lo dice y la semana sale igual", "No se han podido cargar" in txt(pg, "#ficha-vam") and not errs, str(errs))
+    pg.goto(BASE + "tests.html?grupo=Fondo"); pg.wait_for_selector("#elegir-grupo [aria-pressed=true]")
+    ok("F14 tests.html?grupo=… abre ese grupo", txt(pg, "#elegir-grupo [aria-pressed=true]") == "Fondo")
+
     # TESTS VAM Y 1RM (entrenador, en el móvil)
     pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
     pg.goto(BASE + "tests.html"); pg.wait_for_selector("#valores .historial")
