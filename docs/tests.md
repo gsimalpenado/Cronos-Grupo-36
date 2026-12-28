@@ -7,8 +7,8 @@ las tablas `tests_vam` y `tests_1rm` y sus políticas ya existían.
 
 1. Elegir el test (**VAM** o **1RM**) y uno de sus grupos.
 2. Apuntar el resultado de uno o varios atletas con la misma fecha. Los que no
-   han hecho el test se dejan vacíos. En el 1RM elige también el ejercicio; con
-   «Nuevo» lo añade a su catálogo.
+   han hecho el test se dejan vacíos. En el 1RM elige también el ejercicio (salen
+   primero los de fuerza); con «Nuevo» lo añade a su catálogo.
 3. Ver el valor actual de cada atleta y, al pulsar en él, su historial.
 4. Borrar un test equivocado. Pide pulsar dos veces, porque no se puede deshacer.
 

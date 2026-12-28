@@ -482,3 +482,23 @@ const { data: idSesion, error } = await Cronos.db.rpc("crear_sesion", {
   puede; sin iniciar sesión, ni siquiera se puede llamar.
 
 Pruebas: `supabase/pruebas/009_pruebas.sql` (7 pruebas).
+
+---
+
+# Migración 010: categoría e indicaciones del ejercicio
+
+Cambio A del plan de implementación. La entidad **Ejercicio** gana dos atributos.
+No cambian claves, relaciones ni políticas.
+
+| Columna | Qué es | Reglas |
+|---|---|---|
+| `categoria` | Para ordenar y filtrar el catálogo | Obligatoria, de una lista cerrada. Si no se dice nada, `'Sin categoría'` |
+| `indicaciones` | La clave técnica que lee el atleta | Opcional, como `video_demostracion` |
+
+**¿Por qué «Sin categoría» y no un hueco vacío?** Las reglas de clase piden evitar
+nulos. Además, así los ejercicios que ya existían siguen siendo válidos y la
+pantalla de Planificar puede seguir creando ejercicios solo con el nombre.
+
+**En el diagrama:** añadir «Categoría» e «Indicaciones» a la lista de Ejercicios.
+
+Pruebas: `supabase/pruebas/010_pruebas.sql` (6 pruebas).

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16131f">
+  <title>CRONOS · Ejercicios</title>
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <a class="marca" href="entrenador.html" data-marca aria-label="Inicio"></a>
+    <nav class="cabecera-acciones" aria-label="Cuenta">
+      <span id="usuario-nombre"></span>
+      <a id="cambiar-panel" class="boton claro pequeno" hidden></a>
+      <button type="button" id="boton-salir" class="boton claro pequeno">Salir</button>
+    </nav>
+  </header>
+
+  <main id="contenido" class="ancho" hidden>
+    <p><a href="entrenador.html">← Volver al inicio</a></p>
+    <p id="aviso-general" class="aviso error" role="alert" hidden></p>
+    <p id="aviso-ok" class="aviso ok" role="status" hidden></p>
+    <p id="solo-entrenadores" class="aviso info" hidden>Cada entrenador tiene su propio catálogo. Para tener uno, crea tu cuenta de entrenador.</p>
+
+    <div id="zona-ejercicios" hidden>
+      <div class="fila-titulo">
+        <h1 class="sin-margen">Catálogo de ejercicios</h1>
+        <button type="button" id="nuevo-ejercicio" class="boton pequeno">Nuevo ejercicio</button>
+      </div>
+      <p class="muted">Con estos ejercicios montas las tareas de tus sesiones. Tus atletas ven las indicaciones y el vídeo de cada uno.</p>
+
+      <div class="campo">
+        <label for="buscar">Buscar</label>
+        <input type="text" id="buscar" inputmode="search" autocomplete="off" placeholder="Nombre o indicaciones">
+      </div>
+      <div id="categorias" class="pestanas-grupos" role="group" aria-label="Categoría"></div>
+      <p id="cuantos" class="muted" aria-live="polite"></p>
+      <div id="lista-ejercicios"></div>
+    </div>
+  </main>
+
+  <!-- Crear o editar un ejercicio -->
+  <dialog id="dialogo-ejercicio" class="dialogo" aria-labelledby="titulo-ejercicio">
+    <form id="form-ejercicio" class="formulario" novalidate>
+      <h2 id="titulo-ejercicio">Nuevo ejercicio</h2>
+      <div class="campo">
+        <label for="eje-nombre">Nombre</label>
+        <input type="text" id="eje-nombre" maxlength="80" placeholder="Por ejemplo: rotación de cadera 90/90" aria-describedby="eje-nombre-ayuda eje-nombre-error">
+        <p id="eje-nombre-ayuda" class="ayuda" hidden>Si cambias el nombre, se cambia también en las sesiones y los tests que ya lo usan.</p>
+        <p id="eje-nombre-error" class="error-campo" aria-live="polite"></p>
+      </div>
+      <div class="campo">
+        <label for="eje-categoria">Categoría</label>
+        <select id="eje-categoria"></select>
+      </div>
+      <div class="campo">
+        <label for="eje-indicaciones">Indicaciones (opcional)</label>
+        <textarea id="eje-indicaciones" maxlength="500" placeholder="La clave técnica que leerá el atleta"></textarea>
+      </div>
+      <div class="campo">
+        <label for="eje-video">Vídeo o demostración (enlace, opcional)</label>
+        <input type="text" id="eje-video" inputmode="url" autocomplete="off" placeholder="https://…" aria-describedby="eje-video-error">
+        <p id="eje-video-error" class="error-campo" aria-live="polite"></p>
+      </div>
+      <p id="ejercicio-error" class="aviso error" role="alert" hidden></p>
+      <div class="botones">
+        <button type="submit" id="guardar-ejercicio" class="boton">Guardar</button>
+        <button type="button" id="cancelar-ejercicio" class="boton secundario">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/panel.js"></script>
+  <script src="js/ejercicios.js"></script>
+</body>
+</html>

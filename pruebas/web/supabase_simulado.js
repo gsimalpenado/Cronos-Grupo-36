@@ -19,12 +19,15 @@
     sesiones: [
       { id_sesion: "s1", nombre_sesion: "Series 6x400", fecha: hoy, hora: "23:58:00", tipo_sesion: "series", volumen_km: 6, nombre_grupo: "Medio fondo", fecha_inicio: lunes, tipo_planificacion: "Semana normal",
         tareas: [{ nombre_tarea: "Calentamiento", ejercicios: { nombre_ejercicio: "carrera continua" }, parte_sesion: "calentamiento", repeticiones: null, tareas_km: { km: 2 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 70 }, tareas_1rm: null, tareas_descansos: null },
-                 { nombre_tarea: "400 m", ejercicios: { nombre_ejercicio: "carrera" }, parte_sesion: "parte principal", repeticiones: 6, tareas_km: { km: 0.4 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 105 }, tareas_1rm: null, tareas_descansos: { duracion_descanso: "00:01:30" } }] },
+                 { nombre_tarea: "400 m", ejercicios: { nombre_ejercicio: "carrera", indicaciones: "Zancada amplia.", video_demostracion: "youtu.be/xyz" }, parte_sesion: "parte principal", repeticiones: 6, tareas_km: { km: 0.4 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 105 }, tareas_1rm: null, tareas_descansos: { duracion_descanso: "00:01:30" } }] },
     ],
     grupos_entrenamiento: [{ nombre_grupo: "Medio fondo", especialidad: "800-1500" }, { nombre_grupo: "Fondo", especialidad: null }],
     semanas: [{ fecha_inicio: lunes, tipo_planificacion: "Semana normal", nombre_grupo: "Medio fondo", volumen_km: 40, numero_semana: 2, fecha_fin: domingo },
               { fecha_inicio: "2026-01-05", tipo_planificacion: "Semana normal", nombre_grupo: "Medio fondo", volumen_km: 30, numero_semana: 1, fecha_fin: "2026-01-11" }],
-    ejercicios: [{ id_ejercicio: "e-carrera", nombre_ejercicio: "carrera" }, { id_ejercicio: "e-sentadilla", nombre_ejercicio: "sentadilla" }],
+    ejercicios: [{ id_ejercicio: "e-carrera", nombre_ejercicio: "carrera", categoria: "Carrera", indicaciones: null, video_demostracion: null, tareas: [{ id_tarea: "t1" }, { id_tarea: "t2" }], tests_1rm: [] },
+                 { id_ejercicio: "e-sentadilla", nombre_ejercicio: "sentadilla", categoria: "Fuerza", indicaciones: "Espalda neutra.", video_demostracion: "https://youtu.be/abc", tareas: [], tests_1rm: [{ id_test_1rm: 1 }] },
+                 { id_ejercicio: "e-skipping", nombre_ejercicio: "skipping", categoria: "Técnica de carrera", indicaciones: "Rodillas a la altura de la cadera.", video_demostracion: "javascript:alert(1)", tareas: [], tests_1rm: [] },
+                 { id_ejercicio: "e-comba", nombre_ejercicio: "comba", categoria: "Sin categoría", indicaciones: null, video_demostracion: null, tareas: [], tests_1rm: [] }],
     atletas: [{ dni_atleta: "11111111H", nombre_apellidos: "Lucía Atleta", fecha_nacimiento: "2008-03-01", sexo: "femenino", categoria_deportiva: "sub18", nombre_grupo: "Medio fondo" },
               { dni_atleta: "77777777B", nombre_apellidos: "Hugo Corredor", fecha_nacimiento: null, sexo: "masculino", categoria_deportiva: null, nombre_grupo: "Medio fondo" }],
     tests_vam: [{ id_test_vam: 1, dni_atleta: "11111111H", fecha: "2026-09-10", velocidad_ultimo_nivel: 16.5, segundos_aguantados: 20, vam: 16.67 },
@@ -38,10 +41,22 @@
   let oyentes = [];
 
   function consulta(tabla) {
-    const filtros = {}; let modo = "select", filas = null;
+    const filtros = {}; let modo = "select", filas = null, unico = false;
     const sesion = guardada(); const c = sesion && Object.values(CUENTAS).find((x) => x.id === sesion.user.id);
     const resolver = () => {
-      if (modo === "insert" && tabla === "ejercicios") return { data: { id_ejercicio: "e-nuevo", nombre_ejercicio: filas.nombre_ejercicio }, error: null };
+      if (tabla === "ejercicios" && modo !== "select") {
+        if (window.__falloEjercicios) return { data: null, error: window.__falloEjercicios };
+        const uno = DATOS.ejercicios.filter((e) => e.id_ejercicio === filtros.id_ejercicio);
+        if (modo === "insert") {
+          const nuevo = { categoria: "Sin categoría", indicaciones: null, video_demostracion: null, ...filas, id_ejercicio: "e-nuevo", tareas: [], tests_1rm: [] };
+          DATOS.ejercicios = [...DATOS.ejercicios, nuevo];
+          return { data: unico ? nuevo : [nuevo], error: null };
+        }
+        if (modo === "update") uno.forEach((e) => Object.assign(e, filas));
+        if (modo === "delete") DATOS.ejercicios = DATOS.ejercicios.filter((e) => !uno.includes(e));
+        return { data: uno, error: null };
+      }
+      if (tabla === "ejercicios" && !(c && c.vacio)) return { data: DATOS.ejercicios.map((e) => ({ ...e })), error: null };
       if (modo === "insert" && tabla === "semanas" && window.__semanaRepetida) return { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } };
       if (tabla === "tests_vam" || tabla === "tests_1rm") {
         const clave = tabla === "tests_vam" ? "id_test_vam" : "id_test_1rm";
@@ -75,8 +90,9 @@
       select() { return q; }, eq(k, v) { filtros[k] = v; return q; }, order() { return q; }, limit() { return q; },
       gte() { return q; }, lte() { return q; },
       insert(f) { modo = "insert"; filas = f; anotar("insert:" + tabla, f); return q; },
+      update(f) { modo = "update"; filas = f; anotar("update:" + tabla, f); return q; },
       delete() { modo = "delete"; anotar("delete:" + tabla); return q; },
-      maybeSingle() { return Promise.resolve(resolver()); }, single() { return Promise.resolve(resolver()); },
+      maybeSingle() { return Promise.resolve(resolver()); }, single() { unico = true; return Promise.resolve(resolver()); },
       then(ok, ko) { return Promise.resolve(resolver()).then(ok, ko); },
     };
     return q;

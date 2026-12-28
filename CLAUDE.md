@@ -45,6 +45,7 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 | `js/calendario.js` | Común a los calendarios (planificar, inicio del entrenador y atleta): fechas, los 7 días y la tarjeta de sesión (`Cronos.cal`) |
 | `entrenador.html` + `js/inicio-entrenador.js` | Inicio del entrenador o admin: saludo y estado del día, calendario de la semana con las sesiones de sus grupos, resumen, accesos rápidos; debajo, solicitudes, «Mis grupos» y códigos de invitación (`docs/inicio-entrenador.md`) |
 | `mis-atletas.html` | Lista de los atletas del entrenador, por grupo (solo lectura) |
+| `ejercicios.html` + `js/ejercicios.js` | Catálogo de ejercicios del entrenador: buscar, filtrar por categoría, crear, editar y borrar (`docs/ejercicios.md`) |
 | `tests.html` + `js/tests.js` | Tests VAM y 1RM: el entrenador apunta resultados de varios atletas, ve el historial y borra (`docs/tests.md`) |
 | `js/valores-tests.js` | Común a `tests.html` y `atleta.html`: fórmulas de VAM y 1RM y último test de cada atleta (`Cronos.tests`) |
 | `planificar.html` + `js/planificar.js` | Planificación: calendario semanal de cada grupo; «+» en un día crea una sesión con sus tareas (la semana se crea sola) (`docs/planificar.md`) |
@@ -56,6 +57,7 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 
 - Todas las páginas cargan, en este orden: supabase-js (CDN) → `config.js` → `js/comun.js`.
 - Mostrar datos siempre con `textContent`, nunca con `innerHTML`.
+- Un enlace escrito por una persona pasa siempre por `Cronos.enlaceWeb()` antes de ir a un `href`.
 - Errores debajo de cada campo, en español, con `aria-invalid` y `aria-describedby`.
 - Explicación completa: `docs/acceso.md`. Pruebas automáticas con Supabase simulado:
   `pruebas/web/probar_acceso.py`.
@@ -72,7 +74,8 @@ aquí ni en ningún archivo del repositorio.
 
 Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`,
 `004_seguridad_por_rol`, `005_entrenadores_sin_club`, `006_obligatoriedad`,
-`007_reglas_del_modelo_ec`, `008_semanas_numero_y_fin`, `009_crear_sesion`.
+`007_reglas_del_modelo_ec`, `008_semanas_numero_y_fin`, `009_crear_sesion`,
+`010_ejercicios_categoria_e_indicaciones`.
 
 El registro público («Allow new users to sign up») ya **se puede activar** cuando
 esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuenta
@@ -177,6 +180,13 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
   No insertar en `sesiones` directamente desde la web.
 - `security invoker`: las políticas RLS siguen aplicándose.
 - Pruebas: `supabase/pruebas/009_pruebas.sql`.
+
+### Categoría e indicaciones del ejercicio (migración 010)
+
+- `ejercicios.categoria`: obligatoria, lista cerrada, por defecto `'Sin categoría'`.
+  La misma lista está en `CATEGORIAS` de `js/ejercicios.js`.
+- `ejercicios.indicaciones`: texto opcional que lee el atleta.
+- Pruebas: `supabase/pruebas/010_pruebas.sql`.
 
 ## Reglas para Claude
 

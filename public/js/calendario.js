@@ -6,7 +6,7 @@
 //   · alAnadir(fecha) → opcional: si se da, cada día tiene un botón «+»
 // =====================================================================
 (function () {
-  const { el, hoyTexto } = window.Cronos;
+  const { el, hoyTexto, enlaceWeb } = window.Cronos;
 
   function aFecha(texto) { const [a, m, d] = texto.split("-").map(Number); return new Date(a, m - 1, d); }
   function aTexto(f) { return f.getFullYear() + "-" + String(f.getMonth() + 1).padStart(2, "0") + "-" + String(f.getDate()).padStart(2, "0"); }
@@ -78,6 +78,23 @@
     return fila ? fila[campo] : null;
   }
 
+  // Desplegable «Cómo se hace» con las indicaciones y el vídeo del ejercicio
+  // (null si el ejercicio no tiene ninguna de las dos cosas)
+  function comoSeHace(ejercicio) {
+    const indicaciones = valor(ejercicio, "indicaciones"), video = enlaceWeb(valor(ejercicio, "video_demostracion"));
+    if (!indicaciones && !video) return null;
+    const det = el("details", null, "como-se-hace");
+    det.append(el("summary", "Cómo se hace"));
+    if (indicaciones) det.append(el("p", indicaciones, "sin-margen"));
+    if (video) {
+      const a = el("a", "Ver vídeo", "enlace-video");
+      a.href = video; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.setAttribute("aria-label", "Ver el vídeo de " + valor(ejercicio, "nombre_ejercicio") + " (se abre en otra pestaña)");
+      det.append(a);
+    }
+    return det;
+  }
+
   // Una sesión de solo lectura con todas sus tareas (las de hoy, abiertas).
   // La usan el panel del atleta y el inicio del entrenador.
   //   conGrupo: true → añade el grupo (el entrenador puede tener varios)
@@ -103,6 +120,8 @@
       const datos = [t.parte_sesion, kmT != null ? formatoKm(kmT) + " km" : null, dur, vam != null ? formatoKm(vam) + " % VAM" : null,
                      rm != null ? formatoKm(rm) + " % 1RM" : null, desc ? "descanso " + desc : null].filter(Boolean);
       if (datos.length) tarea.append(el("span", datos.join(" · "), "tarea-datos"));
+      const como = comoSeHace(t.ejercicios);
+      if (como) tarea.append(como);
       ol.append(tarea);
     }
     det.append(ol);
@@ -112,7 +131,7 @@
 
   // Lo que hay que pedir a Supabase para dibujar tarjetaSesion
   const CAMPOS_SESION = "id_sesion, nombre_sesion, fecha, hora, tipo_sesion, volumen_km, nombre_grupo, " +
-    "tareas(nombre_tarea, parte_sesion, repeticiones, ejercicios(nombre_ejercicio), " +
+    "tareas(nombre_tarea, parte_sesion, repeticiones, ejercicios(nombre_ejercicio, indicaciones, video_demostracion), " +
     "tareas_km(km), tareas_duracion(duracion), tareas_vam(porcentaje_vam), tareas_1rm(porcentaje_1rm), tareas_descansos(duracion_descanso))";
 
   window.Cronos.cal = { aFecha, aTexto, sumarDias, lunesDe, rango, nombreDia, formatoKm, formatoDuracion, pintarDias,

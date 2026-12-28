@@ -55,5 +55,17 @@
     return e;
   }
 
-  Object.assign(window.Cronos, { abrirPanel, hoyTexto, fechaLarga, el });
+  // Enlace escrito por una persona → dirección segura para un <a href>.
+  //   "youtu.be/abc" → "https://youtu.be/abc" · "" → null
+  //   "javascript:…" o algo que no es un enlace → undefined (no válido)
+  function enlaceWeb(texto) {
+    const t = String(texto ?? "").trim();
+    if (!t) return null;
+    try {
+      const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : "https://" + t);
+      return /^https?:$/.test(url.protocol) && /[^.]\.[^.]/.test(url.hostname) ? url.href : undefined;
+    } catch { return undefined; }
+  }
+
+  Object.assign(window.Cronos, { abrirPanel, hoyTexto, fechaLarga, el, enlaceWeb });
 })();

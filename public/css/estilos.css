@@ -245,11 +245,11 @@ a.chip { min-height: 44px; }
 .tarea-nombre { display: block; font-weight: 700; }
 .tarea-datos { display: block; font-size: .85rem; color: #6b2a12; }
 
-dialog#dialogo-sesion {
+dialog#dialogo-sesion, .dialogo {
   width: min(44rem, calc(100% - 1rem)); max-height: calc(100% - 1rem);
   padding: 1.25rem; border: 0; border-radius: 1rem; color: var(--tinta);
 }
-dialog#dialogo-sesion::backdrop { background: rgba(22, 19, 31, .55); }
+dialog#dialogo-sesion::backdrop, .dialogo::backdrop { background: rgba(22, 19, 31, .55); }
 .tareas-form { border: 0; padding: 0; margin: 0; display: grid; gap: .75rem; }
 .tareas-form legend { font-size: 1.2rem; font-weight: 800; padding: 0; margin-bottom: .25rem; }
 .lista-tareas { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
@@ -265,6 +265,18 @@ dialog#dialogo-sesion::backdrop { background: rgba(22, 19, 31, .55); }
 .parametros[open] > summary::before { transform: rotate(90deg); }
 .sesion > summary::after { content: "Ver tareas ▸"; font-size: .85rem; font-weight: 700; color: var(--marca-oscuro); }
 .sesion[open] > summary::after { content: "Ocultar ▾"; }
+
+/* ---------- Catálogo de ejercicios (ejercicios.html) ---------- */
+#zona-ejercicios > .fila-titulo { margin-bottom: .75rem; }
+.dialogo { width: min(34rem, calc(100% - 1rem)); }
+.seccion-ejercicios { margin-bottom: 1.5rem; }
+.seccion-ejercicios h2 { font-size: 1.15rem; }
+.ejercicio { display: grid; gap: .6rem; }
+.ejercicio > div { min-width: 0; overflow-wrap: anywhere; }
+.acciones { display: flex; flex-wrap: wrap; gap: .5rem; align-self: center; }
+.enlace-video { display: inline-flex; align-items: center; min-height: 44px; }
+.como-se-hace > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: .9rem; font-weight: 700; color: var(--marca-oscuro); text-decoration: underline; list-style: none; }
+.como-se-hace > summary::-webkit-details-marker { display: none; }
 
 /* ---------- Tests VAM y 1RM (tests.html y «Tus tests» del atleta) ---------- */
 .calendario + .titulo-seccion { margin-top: 1.75rem; }
@@ -287,12 +299,13 @@ dialog#dialogo-sesion::backdrop { background: rgba(22, 19, 31, .55); }
 .mi-valor strong { font-size: 1.5rem; }
 
 @media (min-width: 40rem) {
+  .ejercicio { grid-template-columns: 1fr auto; }
   .rejilla-2 { grid-template-columns: 1fr 1fr; }
   .rejilla-3 { grid-template-columns: repeat(3, 1fr); }
   .campo-ancho { grid-column: 1 / -1; }
   .botones { grid-template-columns: auto auto; justify-content: start; }
   .botones .boton { width: auto; }
-  .accesos { grid-template-columns: repeat(3, 1fr); align-items: start; }
+  .accesos { grid-template-columns: 1fr 1fr; align-items: start; }
   main { padding: 2rem 1rem; }
   .opciones-rol { grid-template-columns: 1fr 1fr; }
   .rejilla-grupos { grid-template-columns: 1fr 1fr; }
