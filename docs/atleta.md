@@ -31,12 +31,13 @@ El atleta ve un **calendario de la semana**, igual que el del entrenador en
 
 Solo lecturas (`select`): `tests_vam` y `tests_1rm`, `atletas` (su grupo), `semanas` y `sesiones` con sus
 `tareas`, sus ejercicios (`tareas_ejercicios`) y las tablas de parámetros (`tareas_km`, `tareas_duracion`,
-`tareas_vam`, `tareas_1rm`, `tareas_descansos`). **No filtramos por grupo en la
-página**: las políticas RLS (migración 004) ya hacen que el atleta solo reciba
-lo de su grupo.
+`tareas_vam`, `tareas_1rm`, `tareas_descansos`). Las políticas RLS
+(migración 004) hacen que el atleta solo reciba lo de su grupo. Además se pide solo su
+grupo, por si también es entrenador y puede ver otros.
 
 ## Código compartido
 
+`js/semana-atleta.js` dibuja la semana de un atleta (también en la ficha que ve su entrenador).
 `js/calendario.js` tiene las fechas (`lunesDe`, `sumarDias`, `rango`…) y el
 dibujo de los 7 días (`Cronos.cal.pintarDias`). Lo usan el panel del atleta,
 el inicio del entrenador y Planificación: cada uno decide si hay botón «+» y si las

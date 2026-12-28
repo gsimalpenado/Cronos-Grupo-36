@@ -341,7 +341,9 @@
     if (error) return avisoGeneral("No se han podido cargar tus datos: " + error.message);
     Object.assign(estado, { grupos: g.data, atletas: a.data, ejercicios: e.data });
     if (!g.data.length) { $("sin-grupos").hidden = false; return; }
-    estado.grupo = g.data[0].nombre_grupo;
+    // tests.html?grupo=Fondo abre ese grupo (lo usa la ficha del atleta)
+    const pedido = new URLSearchParams(location.search).get("grupo");
+    estado.grupo = (g.data.find((x) => x.nombre_grupo === pedido) || g.data[0]).nombre_grupo;
 
     $("registrar").hidden = !esEntrenador;
     $("solo-entrenadores").hidden = esEntrenador;

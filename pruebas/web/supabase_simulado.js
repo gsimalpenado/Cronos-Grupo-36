@@ -35,6 +35,16 @@
                 { id_test_vam: 2, dni_atleta: "11111111H", fecha: "2026-11-10", velocidad_ultimo_nivel: 17, segundos_aguantados: 45, vam: 17.38 }],
     tests_1rm: [{ id_test_1rm: 1, dni_atleta: "11111111H", fecha: "2026-10-01", id_ejercicio: "e-sentadilla", carga_kg: 80, repeticiones: 4, valor_1rm: 90.56, ejercicios: { nombre_ejercicio: "sentadilla" } }],
   };
+  Object.assign(DATOS, {
+    atletas_competiciones: [
+      { dni_atleta: "11111111H", dorsal: 12, bus_equipo: "si", alojamiento: "no", competiciones: { id_competicion: "c1", nombre_competicion: "Cross de Atapuerca", temporada: "2026", fecha_inicio: "2026-01-10", fecha_fin: "2026-01-11", lugar: "Burgos" } },
+      { dni_atleta: "11111111H", dorsal: 45, bus_equipo: "si", alojamiento: "no ofertado", competiciones: { id_competicion: "c2", nombre_competicion: "Gallego de pista", temporada: "2099", fecha_inicio: "2099-02-07", fecha_fin: "2099-02-07", lugar: "Ourense" } },
+    ],
+    inscripciones_pruebas: [
+      { dni_atleta: "11111111H", resultado: "14:32", puesto: 3, pruebas_competicion: { id_competicion: "c1", nombre_prueba_competicion: "4000 m sub18" } },
+      { dni_atleta: "11111111H", resultado: null, puesto: null, pruebas_competicion: { id_competicion: "c2", nombre_prueba_competicion: "800 m" } },
+    ],
+  });
   const GRUPO_DE = (dni) => (DATOS.atletas.find((a) => a.dni_atleta === dni) || {}).nombre_grupo;
   window.__llamadas = [];
   const anotar = (q, a) => window.__llamadas.push({ q, a: JSON.parse(JSON.stringify(a ?? null)) });
@@ -86,6 +96,14 @@
         return { data: window.__resueltas ? [] : (c && c.recibidas) || [], error: null };              // las que me llegan
       }
       if (c && c.vacio) return { data: [], error: null };      // entrenador recién registrado
+      if (tabla === "atletas" && modo === "update") {          // editar la ficha
+        if (window.__falloFicha) return { data: null, error: window.__falloFicha };
+        const suyo = DATOS.atletas.filter((x) => x.dni_atleta === filtros.dni_atleta && !window.__atletaAjeno);
+        DATOS.atletas = DATOS.atletas.map((x) => (suyo.includes(x) ? { ...x, ...filas } : x));
+        return { data: suyo, error: null };
+      }
+      if (["sesiones", "semanas"].includes(tabla) && filtros.nombre_grupo) return { data: DATOS[tabla].filter((x) => x.nombre_grupo === filtros.nombre_grupo), error: null };
+      if (["atletas_competiciones", "inscripciones_pruebas"].includes(tabla)) return { data: DATOS[tabla].filter((x) => x.dni_atleta === filtros.dni_atleta), error: window.__falloCompeticiones || null };
       if (tabla === "atletas" && filtros.dni_atleta) {
         const a = DATOS.atletas.find((x) => x.dni_atleta === filtros.dni_atleta);
         return { data: a ? { ...a, grupos_entrenamiento: { entrenadores: { nombre_apellidos: "Marta Entrenadora" } } } : null, error: null };

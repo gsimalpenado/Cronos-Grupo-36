@@ -556,3 +556,18 @@ guarden siempre de la misma manera.
 
 Pruebas: `supabase/pruebas/011_pruebas.sql` (9 pruebas). Las 004, 005, 007 y 009 se
 han adaptado a la tabla nueva.
+
+
+# Migración 012: semanas al entrar en un grupo
+
+**No cambia el modelo E-R**: es una regla sobre la relación *Sigue* (`atletas_semanas`).
+Trigger `seguir_semanas_del_grupo` en `atletas`, al crear una ficha o cambiar `nombre_grupo`:
+
+1. Quita las semanas de otros grupos (un atleta solo sigue las de su grupo, regla de la 006).
+2. Le apunta a la semana en curso y a las futuras de su grupo, salvo donde haya varias en
+   las mismas fechas.
+
+Al aplicarla, los atletas que ya estaban quedan apuntados a las semanas en curso y futuras
+de su grupo que nadie seguía. Cambiar el nombre de un grupo no quita ni añade semanas.
+
+Pruebas: `supabase/pruebas/012_pruebas.sql` (6 pruebas).

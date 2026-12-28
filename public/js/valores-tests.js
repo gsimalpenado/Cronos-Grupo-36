@@ -1,5 +1,5 @@
 // =====================================================================
-// VALORES DE LOS TESTS (común a tests.html, planificar.html y atleta.html)
+// VALORES DE LOS TESTS (común a tests.html, planificar.html, atleta.html y mis-atletas.html)
 // Cálculos del test VAM (Brue) y del 1RM (Epley) y cómo se escriben, y el
 // OBJETIVO de cada atleta en una tarea: del % VAM a su ritmo y del % 1RM a sus kg.
 // El objetivo no se guarda: se calcula cada vez con el último test.
@@ -113,5 +113,34 @@
     return li;
   }
 
-  window.Cronos.tests = { calcularVam, calcular1rm, leerNumero, conComa, fechaCorta, ordenar, actuales, nombreEjercicio, filaTest, valoresDe, tiempo, objetivo, TIPOS };
+  // Tarjeta con los tests de UN atleta: lo que vale ahora y el historial.
+  // La usan «Tus tests» (atleta.html) y la ficha del atleta (mis-atletas.html).
+  // Devuelve sus tests (null si no se han podido cargar).
+  async function tarjetaTests(caja, tipo, dni, sinTests) {
+    const { tabla, campos, clave, resultado } = TIPOS[tipo];
+    const { data, error } = await window.Cronos.db.from(tabla).select(campos).eq("dni_atleta", dni).order("fecha", { ascending: false });
+    if (error) { caja.replaceChildren(el("p", "No se han podido cargar los tests: " + error.message, "aviso error")); return null; }
+    caja.replaceChildren();
+    if (!data.length) { caja.append(el("p", sinTests, "muted sin-margen")); return data; }
+    for (const t of actuales(tipo, data)) {
+      const p = el("p", null, "mi-valor");
+      if (tipo === "rm") p.append(el("span", nombreEjercicio(t)));
+      p.append(el("strong", resultado(t)), el("span", fechaCorta(t.fecha), "muted"));
+      caja.append(p);
+    }
+    const det = el("details", null, "historial");
+    const ul = el("ul", null, "lista-tests");
+    for (const t of ordenar(data, clave)) ul.append(filaTest(tipo, t));
+    det.append(el("summary", "Ver historial (" + data.length + ")"), ul);
+    caja.append(det);
+    return data;
+  }
+
+  // Los dos tests de un atleta → sus valores para calcular objetivos (null si algo ha fallado)
+  async function valoresDeTarjetas(tarjetas) {
+    const [vam, rm] = await Promise.all(tarjetas);
+    return vam && rm ? valoresDe(vam, rm) : null;
+  }
+
+  window.Cronos.tests = { calcularVam, calcular1rm, leerNumero, conComa, fechaCorta, ordenar, actuales, nombreEjercicio, filaTest, valoresDe, tiempo, objetivo, tarjetaTests, valoresDeTarjetas, TIPOS };
 })();
