@@ -122,7 +122,7 @@
       return caja;
     });
     const valores = valoresDeTarjetas([tarjetaTests(vam, "vam", a.dni_atleta, sinTests), tarjetaTests(rm, "rm", a.dni_atleta, sinTests)]);
-    semana.ver({ grupo: a.nombre_grupo, valores });
+    semana.ver({ dni: a.dni_atleta, grupo: a.nombre_grupo, valores });
     cargarCompeticiones(a);
   }
 
@@ -266,6 +266,7 @@
     semana = window.Cronos.semanaAtleta({
       alFallar: avisoGeneral,
       sinPlanificar: "Sin sesiones esta semana",
+      sinAsignar: "Sin semana asignada en estas fechas",
       tituloObjetivo: "Su objetivo",
       faltaVam: "Sin test VAM: no se puede calcular su ritmo.",
       falta1rm: "Sin test 1RM: no se pueden calcular sus kg.",

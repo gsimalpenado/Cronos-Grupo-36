@@ -45,6 +45,8 @@
       { dni_atleta: "11111111H", resultado: null, puesto: null, pruebas_competicion: { id_competicion: "c2", nombre_prueba_competicion: "800 m" } },
     ],
   });
+  DATOS.atletas_semanas = [["11111111H", lunes], ["77777777B", lunes], ["33333333P", lunes], ["11111111H", "2026-01-05"]]
+    .map(([dni_atleta, fecha_inicio]) => ({ dni_atleta, fecha_inicio, tipo_planificacion: "Semana normal", nombre_grupo: "Medio fondo" }));
   const GRUPO_DE = (dni) => (DATOS.atletas.find((a) => a.dni_atleta === dni) || {}).nombre_grupo;
   window.__llamadas = [];
   const anotar = (q, a) => window.__llamadas.push({ q, a: JSON.parse(JSON.stringify(a ?? null)) });
@@ -82,6 +84,15 @@
         const elegidos = DATOS[tabla].filter((t) => Object.entries(filtros).every(([k, v]) => (k === "atletas.nombre_grupo" ? GRUPO_DE(t.dni_atleta) : t[k]) === v));
         if (modo === "delete") DATOS[tabla] = DATOS[tabla].filter((t) => !elegidos.includes(t));
         return { data: elegidos, error: null };
+      }
+      if (tabla === "atletas_semanas" && modo === "select") {
+        return { data: DATOS[tabla].filter((x) => Object.entries(filtros).every(([k, v]) => x[k] === v)), error: window.__falloSiguen || null };
+      }
+      if (tabla === "semanas" && modo === "delete") {
+        const una = DATOS.semanas.filter((x) => Object.entries(filtros).every(([k, v]) => x[k] === v) && !window.__sesionAjena);
+        const suya = (x) => una.some((s) => s.fecha_inicio === x.fecha_inicio && s.tipo_planificacion === x.tipo_planificacion && s.nombre_grupo === x.nombre_grupo);
+        for (const t of ["semanas", "sesiones", "atletas_semanas"]) DATOS[t] = DATOS[t].filter((x) => !suya(x));
+        return { data: una, error: null };
       }
       if (tabla === "sesiones" && modo === "delete") {
         const una = DATOS.sesiones.filter((x) => x.id_sesion === filtros.id_sesion && !window.__sesionAjena);
@@ -128,6 +139,18 @@
       anotar("rpc:" + f, args);
       if (f === "existe_entrenador") return { data: (args.p_email || "").toLowerCase() === "entrena@x.es", error: null };
       if (f === "aprobar_solicitud" || f === "rechazar_solicitud") { window.__resueltas = true; return { data: null, error: null }; }
+      if (f === "guardar_semana") {      // la base de datos de verdad se prueba en supabase/pruebas/013_pruebas.sql
+        if (window.__falloSemana) return { data: null, error: window.__falloSemana };
+        const { p_semana: s, p_atletas, p_anterior: a, p_copiar: c } = args;
+        const es = (x, k) => x.nombre_grupo === s.nombre_grupo && x.fecha_inicio === k.fecha_inicio && x.tipo_planificacion === k.tipo_planificacion;
+        const clave = { fecha_inicio: s.fecha_inicio, tipo_planificacion: s.tipo_planificacion };
+        if (a) for (const t of ["semanas", "sesiones", "atletas_semanas"]) DATOS[t] = DATOS[t].map((x) => (es(x, a) ? { ...x, ...(t === "semanas" ? s : clave) } : x));
+        else DATOS.semanas = [...DATOS.semanas, { ...s }];
+        DATOS.atletas_semanas = [...DATOS.atletas_semanas.filter((x) => !es(x, s) && !(x.fecha_inicio === s.fecha_inicio && p_atletas.includes(x.dni_atleta))),
+          ...p_atletas.map((dni_atleta) => ({ dni_atleta, nombre_grupo: s.nombre_grupo, ...clave }))];
+        if (c) DATOS.sesiones = [...DATOS.sesiones, ...DATOS.sesiones.filter((x) => es(x, c)).map((x, i) => ({ ...x, ...clave, id_sesion: "copia" + i, fecha: s.fecha_inicio }))];
+        return { data: null, error: null };
+      }
       if (f === "crear_sesion") return { data: "s-nueva", error: null };
       if (f === "editar_sesion") {
         if (window.__falloEditar) return { data: null, error: window.__falloEditar };

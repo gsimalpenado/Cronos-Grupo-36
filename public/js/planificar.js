@@ -5,9 +5,9 @@
 // con sus TAREAS. Cada sesión se puede editar o borrar.
 // Sigue el diagrama: Grupo → Semana → Sesión → Tarea → Ejercicios.
 //
-//   · Semana: se crea SOLA al guardar la primera sesión de esas fechas
-//     (lunes a domingo, «Semana normal») y todos los atletas del grupo
-//     la siguen ("atletas_semanas", rombo Sigue).
+//   · Semana: se crea con «Crear semana» (js/semanas.js) o SOLA al guardar
+//     la primera sesión de esas fechas (lunes a domingo, «Semana normal»),
+//     y entonces la siguen todos los atletas del grupo (rombo Sigue).
 //   · Sesión: SIEMPRE con las funciones crear_sesion y editar_sesion
 //     (migración 011), que guardan la sesión y sus tareas juntas.
 //   · Tarea: uno o varios ejercicios, en orden (tabla "tareas_ejercicios").
@@ -21,7 +21,7 @@
   const { sumarDias, lunesDe, rango, nombreDia, formatoKm, formatoDuracion, pintarDias,
           valor, tareasDe, ejerciciosDe, tarjetaSesion, CAMPOS_SESION } = window.Cronos.cal;
   const { TIPOS, valoresDe, objetivo } = window.Cronos.tests;   // js/valores-tests.js
-  const TIPO_POR_DEFECTO = "Semana normal";
+  const TIPO_POR_DEFECTO = window.Cronos.SEMANA_NORMAL;           // js/semanas.js
 
   // ---------------------------------------------------------------
   // Ayudantes "puros" (sin pantalla): se prueban solos en las pruebas
@@ -89,6 +89,8 @@
     if (error && error.code === "23505") return "Ya existe: hay otra con los mismos datos.";
     if (m.includes("CRONOS_SESION_SIN_TAREAS")) return "Añade al menos una tarea a la sesión.";
     if (m.includes("CRONOS_TAREA_SIN_EJERCICIOS")) return "Elige al menos un ejercicio en cada tarea.";
+    if (m.includes("CRONOS_SEMANA_DE_OTRO_GRUPO")) return "Alguno de los atletas ya no está en este grupo. Recarga la página y vuelve a probar.";
+    if (m.includes("CRONOS_SEMANA_NO_ENCONTRADA")) return "Esta semana ha cambiado o ya no existe. Recarga la página y vuelve a probar.";
     if (m.includes("NO_ENCONTRADA")) return "Esta sesión ha cambiado o ya no existe. Recarga la página y vuelve a probar.";
     if ((error && error.code === "42501") || m.includes("row-level security")) return "No tienes permiso para guardar esto en este grupo.";
     if (error && error.code === "23514") return "Algún dato no es válido (por ejemplo, un número negativo).";
@@ -99,7 +101,7 @@
   // Estado de la pantalla
   // ---------------------------------------------------------------
   const estado = { cuenta: null, grupos: [], semanas: [], sesiones: [], ejercicios: [], atletas: [],
-                   grupo: null, lunes: lunesDe(hoyTexto()), editando: null, tareaDestino: null };
+                   grupo: null, lunes: lunesDe(hoyTexto()), tipo: null, editando: null, tareaDestino: null };
   let contadorTareas = 0;
 
   function mostrarOk(texto) {
@@ -114,11 +116,8 @@
     if (texto) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
   }
 
-  // Semanas del grupo que tocan la semana del calendario (puede haber varias: normal, lesionados…)
-  function semanasVisibles() {
-    const domingo = sumarDias(estado.lunes, 6);
-    return estado.semanas.filter((s) => s.nombre_grupo === estado.grupo && s.fecha_inicio <= domingo && s.fecha_fin >= estado.lunes);
-  }
+  // Las semanas del grupo: elegir cuál se ve, crear, editar y borrar (js/semanas.js)
+  let semanas = null;
 
   // ---------------------------------------------------------------
   // Cargar datos (las políticas RLS ya filtran: solo lo del entrenador)
@@ -166,23 +165,24 @@
   function pintarSemana() {
     const hoy = hoyTexto();
     const lunes = estado.lunes, domingo = sumarDias(lunes, 6);
-    const semanas = semanasVisibles();
-    const sesiones = estado.sesiones.filter((x) => x.nombre_grupo === estado.grupo && x.fecha >= lunes && x.fecha <= domingo);
+    const semana = semanas.elegida(), hayVarias = semanas.enFechas(lunes).length > 1;
+    const sesiones = estado.sesiones.filter((x) => x.nombre_grupo === estado.grupo && x.fecha >= lunes && x.fecha <= domingo
+      && (!hayVarias || (x.fecha_inicio === semana.fecha_inicio && x.tipo_planificacion === semana.tipo_planificacion)));
 
     // Cabecera: «Semana 3 · 7 – 13 dic» y su resumen
-    const principal = semanas.find((s) => s.tipo_planificacion === TIPO_POR_DEFECTO) || semanas[0];
-    $("titulo-semana").textContent = (principal ? "Semana " + principal.numero_semana + " · " : "") + rango(lunes, domingo);
+    $("titulo-semana").textContent = (semana ? "Semana " + semana.numero_semana + " · " : "") + rango(lunes, domingo);
     const km = sesiones.reduce((suma, x) => suma + Number(x.volumen_km || 0), 0);
     const partes = [];
-    if (semanas.length) partes.push(semanas.map((s) => s.tipo_planificacion).join(" / "));
-    else partes.push("Sin planificar todavía");
+    partes.push(semana ? semana.tipo_planificacion : "Sin planificar todavía");
     partes.push(sesiones.length + (sesiones.length === 1 ? " sesión" : " sesiones"));
-    if (km) partes.push(formatoKm(km) + (principal && principal.volumen_km != null ? " de " + formatoKm(principal.volumen_km) : "") + " km");
+    const previstos = semana && semana.volumen_km != null ? formatoKm(semana.volumen_km) : null;
+    if (km || previstos) partes.push(formatoKm(km) + (previstos ? " de " + previstos : "") + " km");
     $("resumen-semana").textContent = partes.join(" · ");
     $("ir-hoy").hidden = lunes === lunesDe(hoy);
 
     // Los 7 días, cada uno con su «+»
     pintarDias($("dias"), { lunes, sesiones, tarjeta: (x) => tarjetaSesion(x, { abierta: false, acciones: acciones(x) }), alAnadir: abrirSesion });
+    semanas.pintar();
   }
 
   // Botones de cada sesión: «Editar», «Borrar» y, si alguna tarea lleva % VAM o % 1RM, «Objetivos»
@@ -209,8 +209,12 @@
     $("dialogo-objetivos").showModal();
     $("titulo-objetivos").focus();
 
-    const atletas = estado.atletas.filter((a) => a.nombre_grupo === x.nombre_grupo);
-    if (!atletas.length) return caja.replaceChildren(el("p", "Este grupo todavía no tiene atletas."));
+    // Solo los atletas que siguen la semana de esta sesión
+    const siguen = await db.from("atletas_semanas").select("dni_atleta").eq("nombre_grupo", x.nombre_grupo)
+      .eq("fecha_inicio", x.fecha_inicio).eq("tipo_planificacion", x.tipo_planificacion);
+    if (siguen.error) return caja.replaceChildren(el("p", "No se ha podido cargar quién sigue esta semana: " + siguen.error.message, "aviso error"));
+    const atletas = estado.atletas.filter((a) => a.nombre_grupo === x.nombre_grupo && siguen.data.some((s) => s.dni_atleta === a.dni_atleta));
+    if (!atletas.length) return caja.replaceChildren(el("p", "Ningún atleta sigue esta semana. Asígnaselo con «Editar semana»."));
     const dnis = atletas.map((a) => a.dni_atleta);
     const [vam, rm] = await Promise.all([TIPOS.vam, TIPOS.rm].map((t) => db.from(t.tabla).select(t.campos).in("dni_atleta", dnis)));
     const error = vam.error || rm.error;
@@ -289,7 +293,9 @@
   // «Jueves 10 · Medio fondo» debajo del título
   function pintarDia() {
     const d = $("ses-fecha").value ? nombreDia($("ses-fecha").value) : "Elige el día";
-    $("sesion-semana").textContent = d.charAt(0).toUpperCase() + d.slice(1) + " · " + estado.grupo;
+    const semana = semanas.elegida();
+    $("sesion-semana").textContent = [d.charAt(0).toUpperCase() + d.slice(1), estado.grupo,
+      semana && semanas.enFechas(estado.lunes).length > 1 ? semana.tipo_planificacion : null].filter(Boolean).join(" · ");
   }
 
   function cerrarSesion() { $("dialogo-sesion").close(); }
@@ -482,16 +488,11 @@
     const lunes = lunesDe(fecha);
     const semana = { fecha_inicio: lunes, tipo_planificacion: TIPO_POR_DEFECTO, nombre_grupo: estado.grupo, volumen_km: null,
                      numero_semana: numeroNuevaSemana(estado.semanas.filter((s) => s.nombre_grupo === estado.grupo), lunes), fecha_fin: sumarDias(lunes, 6) };
-    const { error } = await db.from("semanas").insert(semana);
+    // Rombo «Sigue»: todos los atletas del grupo siguen la semana nueva
+    const p_atletas = estado.atletas.filter((a) => a.nombre_grupo === estado.grupo).map((a) => a.dni_atleta);
+    const { error } = await db.rpc("guardar_semana", { p_semana: semana, p_atletas, p_anterior: null, p_copiar: null });
     if (error) return { error };
     estado.semanas.push(semana);
-    // Rombo «Sigue»: todos los atletas del grupo siguen la semana nueva
-    const atletas = estado.atletas.filter((a) => a.nombre_grupo === estado.grupo);
-    if (atletas.length) {
-      const r = await db.from("atletas_semanas").insert(atletas.map((a) => ({
-        dni_atleta: a.dni_atleta, fecha_inicio: lunes, tipo_planificacion: TIPO_POR_DEFECTO, nombre_grupo: estado.grupo })));
-      if (r.error) avisoGeneral("La semana se ha creado, pero no se ha podido asignar a los atletas: " + r.error.message);
-    }
     return { semana };
   }
 
@@ -520,7 +521,7 @@
       return !error;
     };
 
-    const { semana, error: errSemana } = await semanaDelDia(dia, previa ? previa.tipo_planificacion : undefined);
+    const { semana, error: errSemana } = await semanaDelDia(dia, (previa || semanas.elegida() || {}).tipo_planificacion);
     if (errSemana) return fin(errSemana);
     // El nombre se pone solo; si la sesión ya tenía uno propio, lo conserva
     const nombre = previa && previa.nombre_sesion !== nombreSesion(previa.fecha) ? previa.nombre_sesion : nombreSesion(dia);
@@ -535,7 +536,7 @@
     cerrarSesion();
     mostrarOk("Sesión «" + nombre + "» " + (previa ? "actualizada" : "guardada") + " con " + p_tareas.length + (p_tareas.length === 1 ? " tarea." : " tareas."));
     // Si la sesión ha cambiado de semana, el calendario va con ella
-    if (previa && lunesDe(dia) !== lunesDe(previa.fecha)) estado.lunes = lunesDe(dia);
+    if (previa && lunesDe(dia) !== lunesDe(previa.fecha)) { estado.lunes = lunesDe(dia); estado.tipo = semana.tipo_planificacion; }
     if (await cargar()) { pintar(); enfocarDia(dia); }
   }
 
@@ -610,6 +611,8 @@
     $("cancelar-ejercicio").addEventListener("click", cerrarEjercicio);
     $("eje-nombre").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); guardarEjercicio(); } });
 
+    semanas = window.Cronos.semanasPlan({ estado, numeroNuevaSemana, errorCampo, mensajeError, mostrarOk, pintarSemana,
+      recargar: async () => { const bien = await cargar(); if (bien) pintar(); return bien; } });
     if (await cargar()) pintar();
   }
 
