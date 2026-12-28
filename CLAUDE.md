@@ -11,7 +11,7 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 
 - **Entrenamiento:** entrenadores, grupos de entrenamiento y atletas. Cada grupo
   planifica semanas, las semanas tienen sesiones, y las sesiones se componen de
-  tareas (ejercicios con repeticiones, distancia, duración, intensidad…) y circuitos.
+  tareas (uno o varios ejercicios con repeticiones, distancia, duración, intensidad…) y circuitos.
 - **Valoración:** tests de VAM (test de Brue) y de 1RM de cada atleta, con los
   valores calculados automáticamente.
 - **Competición:** competiciones de cada entrenador, sus pruebas, las inscripciones
@@ -48,7 +48,7 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 | `ejercicios.html` + `js/ejercicios.js` | Catálogo de ejercicios del entrenador: buscar, filtrar por categoría, crear, editar y borrar (`docs/ejercicios.md`) |
 | `tests.html` + `js/tests.js` | Tests VAM y 1RM: el entrenador apunta resultados de varios atletas, ve el historial y borra (`docs/tests.md`) |
 | `js/valores-tests.js` | Común a `tests.html` y `atleta.html`: fórmulas de VAM y 1RM y último test de cada atleta (`Cronos.tests`) |
-| `planificar.html` + `js/planificar.js` | Planificación: calendario semanal de cada grupo; «+» en un día crea una sesión con sus tareas (la semana se crea sola) (`docs/planificar.md`) |
+| `planificar.html` + `js/planificar.js` | Planificación: calendario semanal de cada grupo; «+» en un día crea una sesión con sus tareas (la semana se crea sola); cada sesión se puede editar y borrar (`docs/planificar.md`) |
 | `nueva-contrasena.html`, `privacidad.html`, `404.html` | Páginas auxiliares |
 | `config.js` | Configuración de la app (nombre, logo, contacto, Supabase, versión de textos legales) |
 | `css/marca.css` | Colores de la app. `css/estilos.css`: estilos comunes, primero móvil |
@@ -75,7 +75,7 @@ aquí ni en ningún archivo del repositorio.
 Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`,
 `004_seguridad_por_rol`, `005_entrenadores_sin_club`, `006_obligatoriedad`,
 `007_reglas_del_modelo_ec`, `008_semanas_numero_y_fin`, `009_crear_sesion`,
-`010_ejercicios_categoria_e_indicaciones`.
+`010_ejercicios_categoria_e_indicaciones`, `011_tareas_con_varios_ejercicios`.
 
 El registro público («Allow new users to sign up») ya **se puede activar** cuando
 esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuenta
@@ -95,7 +95,7 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
 | Bloque | Tablas |
 |---|---|
 | Personas y grupos | `entrenadores`, `grupos_entrenamiento`, `atletas` |
-| Planificación | `semanas`, `atletas_semanas`, `sesiones`, `circuitos`, `sesiones_circuitos`, `tareas`, `circuitos_tareas`, `ejercicios` |
+| Planificación | `semanas`, `atletas_semanas`, `sesiones`, `circuitos`, `sesiones_circuitos`, `tareas`, `tareas_ejercicios`, `circuitos_tareas`, `ejercicios` |
 | Parámetros de tarea | `descansos_entre_repes`, `parametros_espaciales`, `parametros_temporales`, `parametros_intensidad_vam`, `parametros_intensidad_1rm` |
 | Tests | `tests_vam`, `metricas_vam`, `tests_1rm` |
 | Competición | `competiciones`, `atletas_competiciones`, `pruebas`, `pruebas_competicion`, `inscripciones_pruebas`, `clasificaciones_equipos`, `puntuaciones_equipo` |
@@ -184,9 +184,20 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
 ### Categoría e indicaciones del ejercicio (migración 010)
 
 - `ejercicios.categoria`: obligatoria, lista cerrada, por defecto `'Sin categoría'`.
-  La misma lista está en `CATEGORIAS` de `js/ejercicios.js`.
+  La misma lista está en `CATEGORIAS` de `js/panel.js`.
 - `ejercicios.indicaciones`: texto opcional que lee el atleta.
 - Pruebas: `supabase/pruebas/010_pruebas.sql`.
+
+### Tareas con varios ejercicios (migración 011)
+
+- Tarea N──M Ejercicio: tabla `tareas_ejercicios` (`id_tarea`, `id_ejercicio`, `orden`).
+  `tareas` ya no tiene `id_ejercicio` y tiene `orden` dentro de su sesión.
+- Toda tarea tiene al menos un ejercicio (trigger diferido, como en la 007).
+- Una sesión **se edita siempre con** `Cronos.db.rpc("editar_sesion", { p_id_sesion, p_sesion, p_tareas })`:
+  la lista de tareas es cómo tiene que quedar. Las tareas con `id_tarea` se cambian,
+  las que no lo llevan son nuevas y las que faltan se borran.
+- Al pintar, ordenar con `Cronos.cal.tareasDe(sesion)` y `Cronos.cal.ejerciciosDe(tarea)`.
+- Pruebas: `supabase/pruebas/011_pruebas.sql`.
 
 ## Reglas para Claude
 

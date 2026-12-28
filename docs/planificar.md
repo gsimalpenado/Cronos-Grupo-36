@@ -12,20 +12,30 @@ solo ve un **calendario**.
 |---|---|
 | Pestañas de grupos | Elige el grupo. También se puede abrir con `planificar.html?grupo=Medio%20fondo` |
 | Cabecera de la semana | «‹ Semana 2 · 7 – 13 dic ›»: las flechas van a la semana anterior o siguiente. Debajo, el tipo de semana, cuántas sesiones tiene y los km. «Ir a esta semana» vuelve a la actual |
-| Los 7 días | De lunes a domingo (en el móvil uno debajo de otro; en el ordenador, en columnas). Hoy va resaltado. Cada día enseña sus sesiones (hora, nombre, nº de tareas, tipo y km; «Ver tareas» las despliega) o «Descanso» |
+| Los 7 días | De lunes a domingo (en el móvil uno debajo de otro; en el ordenador, en columnas). Hoy va resaltado. Cada día enseña sus sesiones (hora, nombre, nº de tareas, tipo y km) o «Descanso». «Ver tareas» las despliega tal como las ve el atleta |
+| «Editar» y «Borrar» | Al desplegar una sesión. **Editar** abre la misma ventana con todo relleno, y además deja cambiar el día. **Borrar** pide una segunda pulsación, porque no se puede deshacer |
 | «+» de cada día | Abre la sesión de ese día: hora, tipo y sus **tareas**. El nombre ya no se escribe: se pone solo «Sesión del jueves 10» (la base de datos exige un nombre) |
-| Cada tarea | Ejercicio (o «Nuevo» para crearlo ahí mismo). Debajo, **«¿Qué datos lleva?»**: botones Repeticiones, Km, Duración, % VAM, % 1RM y Descanso; al marcar uno aparece su campo y al desmarcarlo se oculta y se borra. En «Más opciones»: parte de la sesión y nombre de la tarea |
+| Cada tarea | **Uno o varios ejercicios**, en el orden en que se hacen: «+ Otro ejercicio» añade una fila y «✕» la quita. «Crear uno nuevo» lo da de alta ahí mismo, con su categoría. Las flechas «↑» y «↓» cambian la tarea de sitio. Debajo, **«¿Qué datos lleva?»**: botones Repeticiones, Km, Duración, % VAM, % 1RM y Descanso; al marcar uno aparece su campo y al desmarcarlo se oculta y se borra. En «Más opciones»: parte de la sesión y nombre de la tarea |
+
+**Nombre de la tarea.** Si se deja vacío, se pone solo: el del ejercicio; si tiene varios de
+la misma categoría, la categoría («Movilidad»); y si son distintos, los dos primeros
+(«carrera + comba…»). Mientras se escribe se ve cuál le tocaría.
 
 ## Cómo se guarda
 
 1. **Semana:** si el grupo aún no tiene semana en esas fechas, se crea sola
    (lunes a domingo, «Semana normal», nº = semanas anteriores + 1) y **la siguen
    todos los atletas del grupo** (`atletas_semanas`, rombo *Sigue*).
-2. **Sesión:** con `crear_sesion` (migración 009), que guarda la sesión y
-   todas sus tareas **juntas**. Si un valor (por ejemplo 0,4 km) aún no existe
+2. **Sesión:** con `crear_sesion` o `editar_sesion` (migración 011), que guardan la
+   sesión y todas sus tareas **juntas**. Al editar, las tareas que siguen conservan su
+   código, las nuevas se añaden y las que se han quitado se borran. Si un valor (por ejemplo 0,4 km) aún no existe
    en su tabla de parámetros, se añade solo.
 3. **Km de la sesión:** se calculan solos: suma de km × repeticiones de sus tareas.
 4. **Ejercicio nuevo:** `insert` en `ejercicios` a nombre del entrenador.
+5. **Cambiar de día:** si el día nuevo es de otra semana, la sesión pasa a esa semana (se
+   crea si no existe) y el calendario va a ella.
+6. **Borrar:** `delete` en `sesiones`; la base de datos borra también sus tareas. Los
+   ejercicios siguen en el catálogo.
 
 Las políticas RLS impiden planificar en grupos ajenos o usar ejercicios de otro
 entrenador. Una cuenta que solo es admin ve un aviso: solo los entrenadores planifican.
@@ -44,14 +54,16 @@ datos», el desplegable se abre solo.
 
 - `public/planificar.html`: la estructura (calendario, diálogo y plantilla de una tarea).
 - `public/js/planificar.js`: la lógica. Los ayudantes sin pantalla (`numero`,
-  `duracion`, `numeroNuevaSemana`, `kmSesion`, `rango`…) están en `Cronos.plan`.
+  `duracion`, `numeroNuevaSemana`, `kmSesion`, `nombreAutomatico`…) están en `Cronos.plan`.
+- `public/js/calendario.js`: dibuja la sesión (`tarjetaSesion`), igual aquí, en el inicio y
+  en el panel del atleta. Aquí se le añaden los botones «Editar» y «Borrar».
 
 ## Pruebas
 
-`pruebas/web/probar_acceso.py`, pruebas C1–C20.
+`pruebas/web/probar_acceso.py`, pruebas C1–C20 y E1–E19 (varios ejercicios, ordenar, editar y borrar).
 
 ## Para más adelante
 
-- Editar o borrar sesiones y tareas (ahora solo se crean).
+- Copiar una semana entera o una sesión.
 - Cambiar el tipo de semana (por ejemplo «Semana de competición») o tener semanas solo para algunos atletas (lesionados).
 - Circuitos: necesitarán una función como `crear_sesion`, porque todo circuito tiene que tener tareas.

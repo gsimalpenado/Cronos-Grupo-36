@@ -40,9 +40,12 @@ insert into parametros_espaciales values (0.4) on conflict do nothing;
 insert into parametros_intensidad_vam values (105) on conflict do nothing;
 insert into sesiones (id_sesion, nombre_sesion, fecha_inicio, tipo_planificacion, nombre_grupo)
   values ('b7b7b7b7-0000-0000-0000-000000000001', 'Series', '2026-12-14', 'normal', 'PRUEBA7');
-insert into tareas (id_tarea, nombre_tarea, id_ejercicio, id_sesion)
-  values ('c7c7c7c7-0000-0000-0000-000000000001', '400 m', 'a7a7a7a7-0000-0000-0000-000000000001', 'b7b7b7b7-0000-0000-0000-000000000001'),
-         ('c7c7c7c7-0000-0000-0000-000000000002', 'Trote',  'a7a7a7a7-0000-0000-0000-000000000001', 'b7b7b7b7-0000-0000-0000-000000000001');
+insert into tareas (id_tarea, nombre_tarea, id_sesion, orden)
+  values ('c7c7c7c7-0000-0000-0000-000000000001', '400 m', 'b7b7b7b7-0000-0000-0000-000000000001', 1),
+         ('c7c7c7c7-0000-0000-0000-000000000002', 'Trote', 'b7b7b7b7-0000-0000-0000-000000000001', 2);
+insert into tareas_ejercicios (id_tarea, id_ejercicio, orden)
+  values ('c7c7c7c7-0000-0000-0000-000000000001', 'a7a7a7a7-0000-0000-0000-000000000001', 1),
+         ('c7c7c7c7-0000-0000-0000-000000000002', 'a7a7a7a7-0000-0000-0000-000000000001', 1);
 set constraints all immediate;
 set constraints all deferred;
 
@@ -138,8 +141,10 @@ do $$ begin
 end $$;
 set constraints all deferred;
 -- volver a dejar la sesión con una tarea
-insert into tareas (id_tarea, nombre_tarea, id_ejercicio, id_sesion)
-  values ('c7c7c7c7-0000-0000-0000-000000000003', 'Trote', 'a7a7a7a7-0000-0000-0000-000000000001', 'b7b7b7b7-0000-0000-0000-000000000001');
+insert into tareas (id_tarea, nombre_tarea, id_sesion, orden)
+  values ('c7c7c7c7-0000-0000-0000-000000000003', 'Trote', 'b7b7b7b7-0000-0000-0000-000000000001', 1);
+insert into tareas_ejercicios (id_tarea, id_ejercicio, orden)
+  values ('c7c7c7c7-0000-0000-0000-000000000003', 'a7a7a7a7-0000-0000-0000-000000000001', 1);
 set constraints all immediate;
 set constraints all deferred;
 

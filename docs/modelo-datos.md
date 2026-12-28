@@ -481,6 +481,9 @@ const { data: idSesion, error } = await Cronos.db.rpc("crear_sesion", {
   solo crea sesiones en **sus** grupos y con **sus** ejercicios; un atleta no
   puede; sin iniciar sesión, ni siquiera se puede llamar.
 
+> Desde la **migración 011**, cada tarea lleva `ejercicios: ["…", "…"]` (una lista,
+> en orden) en lugar de `id_ejercicio`. Lo demás se usa igual.
+
 Pruebas: `supabase/pruebas/009_pruebas.sql` (7 pruebas).
 
 ---
@@ -502,3 +505,54 @@ pantalla de Planificar puede seguir creando ejercicios solo con el nombre.
 **En el diagrama:** añadir «Categoría» e «Indicaciones» a la lista de Ejercicios.
 
 Pruebas: `supabase/pruebas/010_pruebas.sql` (6 pruebas).
+
+---
+
+# Migración 011: tareas con varios ejercicios, en orden, y editar sesiones
+
+Cambio B del plan de implementación. **Sí cambia el modelo E-R.**
+
+| Cambio | Antes | Ahora | Por qué |
+|---|---|---|---|
+| Relación **Tarea – Ejercicio** | N:1 (columna `tareas.id_ejercicio`) | **N:M** (tabla `tareas_ejercicios`) con el atributo `orden` | Una tarea puede tener varios ejercicios, por ejemplo cuatro de movilidad seguidos |
+| Entidad **Tarea** | Sin orden | Atributo `orden` (1, 2, 3…) | Las tareas salían en el orden que decidiera la base de datos |
+
+**Tabla nueva** (regla 3 de clase: un N:M es siempre una tabla):
+
+| Tabla | Clave primaria | Claves ajenas | Reglas |
+|---|---|---|---|
+| `tareas_ejercicios` | `id_tarea` + `id_ejercicio` | `id_tarea` → `tareas` (cascade) · `id_ejercicio` → `ejercicios` (restrict) | `orden` obligatorio, mayor que 0 y sin repetir en la misma tarea |
+
+- Un ejercicio no se repite dentro de una tarea (lo impide la clave).
+- **Toda tarea tiene al menos un ejercicio** (punto dentro en el lado de Tarea).
+  Como la tarea se guarda antes que sus ejercicios, lo comprueba un trigger al final
+  de la operación, igual que «toda sesión tiene tareas» en la 007.
+- Dos tareas de una sesión no pueden tener el mismo `orden`. También se comprueba al
+  final, para poder cambiarlas de sitio.
+- **No se pierde nada:** antes de quitar la columna, el ejercicio de cada tarea se
+  copia a la tabla nueva como nº 1.
+- **Seguridad:** ve `tareas_ejercicios` quien ve el grupo. La gestiona su entrenador, y
+  solo con ejercicios suyos (esa condición antes estaba en la política de `tareas`).
+
+**Editar una sesión** (`editar_sesion`): recibe cómo tiene que quedar la sesión, con
+todas sus tareas en orden, y lo guarda todo junto o nada.
+
+```js
+await Cronos.db.rpc("editar_sesion", {
+  p_id_sesion: "…",
+  p_sesion: { …lo mismo que en crear_sesion… },
+  p_tareas: [
+    { id_tarea: "…", nombre_tarea: "Movilidad", ejercicios: ["…", "…"], parte_sesion: "calentamiento" },  // ya existía: se cambia
+    { nombre_tarea: "Rodaje", ejercicios: ["…"], km: 4 },                                                 // sin id_tarea: es nueva
+  ],                                                                                                      // las que faltan se borran
+});
+```
+
+`crear_sesion` ahora apunta la sesión y llama a `editar_sesion`, para que las tareas se
+guarden siempre de la misma manera.
+
+**En el diagrama:** cambiar la relación Ejercicio – Tarea de 1:N a **N:M** con el atributo
+«Orden», y añadir «Orden» a los atributos de Tarea.
+
+Pruebas: `supabase/pruebas/011_pruebas.sql` (9 pruebas). Las 004, 005, 007 y 009 se
+han adaptado a la tabla nueva.

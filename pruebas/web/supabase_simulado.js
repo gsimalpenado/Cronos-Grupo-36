@@ -18,16 +18,17 @@
   const DATOS = {
     sesiones: [
       { id_sesion: "s1", nombre_sesion: "Series 6x400", fecha: hoy, hora: "23:58:00", tipo_sesion: "series", volumen_km: 6, nombre_grupo: "Medio fondo", fecha_inicio: lunes, tipo_planificacion: "Semana normal",
-        tareas: [{ nombre_tarea: "Calentamiento", ejercicios: { nombre_ejercicio: "carrera continua" }, parte_sesion: "calentamiento", repeticiones: null, tareas_km: { km: 2 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 70 }, tareas_1rm: null, tareas_descansos: null },
-                 { nombre_tarea: "400 m", ejercicios: { nombre_ejercicio: "carrera", indicaciones: "Zancada amplia.", video_demostracion: "youtu.be/xyz" }, parte_sesion: "parte principal", repeticiones: 6, tareas_km: { km: 0.4 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 105 }, tareas_1rm: null, tareas_descansos: { duracion_descanso: "00:01:30" } }] },
+        tareas: [{ id_tarea: "t2", orden: 2, nombre_tarea: "400 m", tareas_ejercicios: [{ orden: 1, ejercicios: { id_ejercicio: "e-carrera", nombre_ejercicio: "carrera", indicaciones: "Zancada amplia.", video_demostracion: "youtu.be/xyz" } }], parte_sesion: "parte principal", repeticiones: 6, tareas_km: { km: 0.4 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 105 }, tareas_1rm: null, tareas_descansos: { duracion_descanso: "00:01:30" } },
+                 // Llegan desordenadas a propósito: la página las pone en su orden
+                 { id_tarea: "t1", orden: 1, nombre_tarea: "skipping + comba", tareas_ejercicios: [{ orden: 2, ejercicios: { id_ejercicio: "e-comba", nombre_ejercicio: "comba" } }, { orden: 1, ejercicios: { id_ejercicio: "e-skipping", nombre_ejercicio: "skipping", indicaciones: "Rodillas altas." } }], parte_sesion: "calentamiento", repeticiones: null, tareas_km: { km: 2 }, tareas_duracion: null, tareas_vam: { porcentaje_vam: 70 }, tareas_1rm: null, tareas_descansos: null }] },
     ],
     grupos_entrenamiento: [{ nombre_grupo: "Medio fondo", especialidad: "800-1500" }, { nombre_grupo: "Fondo", especialidad: null }],
     semanas: [{ fecha_inicio: lunes, tipo_planificacion: "Semana normal", nombre_grupo: "Medio fondo", volumen_km: 40, numero_semana: 2, fecha_fin: domingo },
               { fecha_inicio: "2026-01-05", tipo_planificacion: "Semana normal", nombre_grupo: "Medio fondo", volumen_km: 30, numero_semana: 1, fecha_fin: "2026-01-11" }],
-    ejercicios: [{ id_ejercicio: "e-carrera", nombre_ejercicio: "carrera", categoria: "Carrera", indicaciones: null, video_demostracion: null, tareas: [{ id_tarea: "t1" }, { id_tarea: "t2" }], tests_1rm: [] },
-                 { id_ejercicio: "e-sentadilla", nombre_ejercicio: "sentadilla", categoria: "Fuerza", indicaciones: "Espalda neutra.", video_demostracion: "https://youtu.be/abc", tareas: [], tests_1rm: [{ id_test_1rm: 1 }] },
-                 { id_ejercicio: "e-skipping", nombre_ejercicio: "skipping", categoria: "Técnica de carrera", indicaciones: "Rodillas a la altura de la cadera.", video_demostracion: "javascript:alert(1)", tareas: [], tests_1rm: [] },
-                 { id_ejercicio: "e-comba", nombre_ejercicio: "comba", categoria: "Sin categoría", indicaciones: null, video_demostracion: null, tareas: [], tests_1rm: [] }],
+    ejercicios: [{ id_ejercicio: "e-carrera", nombre_ejercicio: "carrera", categoria: "Carrera", indicaciones: null, video_demostracion: null, tareas_ejercicios: [{ tareas: { id_tarea: "t2", nombre_tarea: "400 m" } }, { tareas: { id_tarea: "t9", nombre_tarea: "carrera" } }], tests_1rm: [] },
+                 { id_ejercicio: "e-sentadilla", nombre_ejercicio: "sentadilla", categoria: "Fuerza", indicaciones: "Espalda neutra.", video_demostracion: "https://youtu.be/abc", tareas_ejercicios: [{ tareas: { id_tarea: "t7", nombre_tarea: "sentadilla" } }, { tareas: { id_tarea: "t8", nombre_tarea: "comba + sentadilla…" } }, { tareas: { id_tarea: "t6", nombre_tarea: "Fuerza" } }], tests_1rm: [{ id_test_1rm: 1 }] },
+                 { id_ejercicio: "e-skipping", nombre_ejercicio: "skipping", categoria: "Técnica de carrera", indicaciones: "Rodillas a la altura de la cadera.", video_demostracion: "javascript:alert(1)", tareas_ejercicios: [], tests_1rm: [] },
+                 { id_ejercicio: "e-comba", nombre_ejercicio: "comba", categoria: "Sin categoría", indicaciones: null, video_demostracion: null, tareas_ejercicios: [], tests_1rm: [] }],
     atletas: [{ dni_atleta: "11111111H", nombre_apellidos: "Lucía Atleta", fecha_nacimiento: "2008-03-01", sexo: "femenino", categoria_deportiva: "sub18", nombre_grupo: "Medio fondo" },
               { dni_atleta: "77777777B", nombre_apellidos: "Hugo Corredor", fecha_nacimiento: null, sexo: "masculino", categoria_deportiva: null, nombre_grupo: "Medio fondo" }],
     tests_vam: [{ id_test_vam: 1, dni_atleta: "11111111H", fecha: "2026-09-10", velocidad_ultimo_nivel: 16.5, segundos_aguantados: 20, vam: 16.67 },
@@ -48,7 +49,7 @@
         if (window.__falloEjercicios) return { data: null, error: window.__falloEjercicios };
         const uno = DATOS.ejercicios.filter((e) => e.id_ejercicio === filtros.id_ejercicio);
         if (modo === "insert") {
-          const nuevo = { categoria: "Sin categoría", indicaciones: null, video_demostracion: null, ...filas, id_ejercicio: "e-nuevo", tareas: [], tests_1rm: [] };
+          const nuevo = { categoria: "Sin categoría", indicaciones: null, video_demostracion: null, ...filas, id_ejercicio: "e-nuevo", tareas_ejercicios: [], tests_1rm: [] };
           DATOS.ejercicios = [...DATOS.ejercicios, nuevo];
           return { data: unico ? nuevo : [nuevo], error: null };
         }
@@ -71,6 +72,11 @@
         const elegidos = DATOS[tabla].filter((t) => Object.entries(filtros).every(([k, v]) => (k === "atletas.nombre_grupo" ? GRUPO_DE(t.dni_atleta) : t[k]) === v));
         if (modo === "delete") DATOS[tabla] = DATOS[tabla].filter((t) => !elegidos.includes(t));
         return { data: elegidos, error: null };
+      }
+      if (tabla === "sesiones" && modo === "delete") {
+        const una = DATOS.sesiones.filter((x) => x.id_sesion === filtros.id_sesion && !window.__sesionAjena);
+        DATOS.sesiones = DATOS.sesiones.filter((x) => !una.includes(x));
+        return { data: una, error: null };
       }
       if (modo === "insert") return { data: { codigo: "NUEVO12345", caduca_en: new Date(Date.now() + 30*864e5).toISOString() }, error: null };
       if (tabla === "perfiles") return { data: c ? c.perfil : null, error: null };
@@ -105,6 +111,11 @@
       if (f === "existe_entrenador") return { data: (args.p_email || "").toLowerCase() === "entrena@x.es", error: null };
       if (f === "aprobar_solicitud" || f === "rechazar_solicitud") { window.__resueltas = true; return { data: null, error: null }; }
       if (f === "crear_sesion") return { data: "s-nueva", error: null };
+      if (f === "editar_sesion") {
+        if (window.__falloEditar) return { data: null, error: window.__falloEditar };
+        DATOS.sesiones = DATOS.sesiones.map((x) => (x.id_sesion === args.p_id_sesion ? { ...x, ...args.p_sesion } : x));
+        return { data: null, error: null };
+      }
       return { data: CODIGOS[(args.p_codigo || "").toUpperCase()] || null, error: null };
     },
     auth: {

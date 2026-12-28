@@ -9,7 +9,7 @@
 // dejan a cada entrenador gestionar los tests de SUS atletas.
 // =====================================================================
 (function () {
-  const { db, $, el, abrirPanel, avisoGeneral, hoyTexto } = window.Cronos;
+  const { db, $, el, abrirPanel, avisoGeneral, hoyTexto, confirmado } = window.Cronos;
   const { calcularVam, calcular1rm, leerNumero, conComa, fechaCorta, ordenar, actuales, nombreEjercicio, filaTest, TIPOS } = window.Cronos.tests;
 
   // Los dos datos que se apuntan de cada atleta en cada test.
@@ -263,14 +263,7 @@
 
   // Borrar pide una segunda pulsación, porque no se puede deshacer
   async function borrarTest(boton, t) {
-    if (boton.dataset.confirmar !== "1") {
-      const etiqueta = boton.getAttribute("aria-label");
-      boton.dataset.confirmar = "1";
-      boton.textContent = "Pulsa otra vez";
-      boton.setAttribute("aria-label", "Pulsa otra vez para borrar el test");
-      setTimeout(() => { boton.dataset.confirmar = ""; boton.textContent = "Borrar"; boton.setAttribute("aria-label", etiqueta); }, 4000);
-      return;
-    }
+    if (!confirmado(boton, "el test")) return;
     const { tabla, clave } = TIPOS[estado.tipo];
     boton.disabled = true;
     // .select() devuelve lo borrado: si no vuelve nada, es que no se ha borrado

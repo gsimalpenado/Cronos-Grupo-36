@@ -43,8 +43,8 @@ select pg_temp.como('ent');
 insert into resultado select crear_sesion(
   '{"nombre_grupo":"PRUEBA9","fecha_inicio":"2026-12-14","tipo_planificacion":"normal",
     "nombre_sesion":"Series PRUEBA9","fecha":"2026-12-15","hora":"18:00","tipo_sesion":"series","volumen_km":6}',
-  '[{"nombre_tarea":"Calentamiento","id_ejercicio":"a9a9a9a9-0000-0000-0000-000000000001","parte_sesion":"calentamiento","km":2.25,"porcentaje_vam":70},
-    {"nombre_tarea":"400 m","id_ejercicio":"a9a9a9a9-0000-0000-0000-000000000001","parte_sesion":"parte principal","repeticiones":6,
+  '[{"nombre_tarea":"Calentamiento","ejercicios":["a9a9a9a9-0000-0000-0000-000000000001"],"parte_sesion":"calentamiento","km":2.25,"porcentaje_vam":70},
+    {"nombre_tarea":"400 m","ejercicios":["a9a9a9a9-0000-0000-0000-000000000001"],"parte_sesion":"parte principal","repeticiones":6,
      "km":0.4,"porcentaje_vam":105.5,"duracion_descanso":"00:01:30"}]');
 do $$ begin
   set constraints all immediate;
@@ -71,9 +71,11 @@ end $$;
 do $$ begin
   begin
     perform crear_sesion('{"nombre_grupo":"PRUEBA9","fecha_inicio":"2026-12-14","tipo_planificacion":"normal","nombre_sesion":"A medias"}',
-      '[{"nombre_tarea":"Bien","id_ejercicio":"a9a9a9a9-0000-0000-0000-000000000001"},{"nombre_tarea":"Sin ejercicio"}]');
+      '[{"nombre_tarea":"Bien","ejercicios":["a9a9a9a9-0000-0000-0000-000000000001"]},{"nombre_tarea":"Sin ejercicio"}]');
     raise exception 'se guardó una tarea sin ejercicio';
-  exception when not_null_violation or insufficient_privilege then null; end;
+  exception when others then
+    if sqlerrm not like '%CRONOS_TAREA_SIN_EJERCICIOS%' then raise; end if;
+  end;
   assert not exists (select 1 from sesiones where nombre_sesion = 'A medias'), 'quedó la sesión a medias';
   raise notice 'OK 3: si una tarea falla, no se guarda nada';
 end $$;
@@ -82,7 +84,7 @@ end $$;
 do $$ begin
   begin
     perform crear_sesion('{"nombre_grupo":"PRUEBA9","fecha_inicio":"2026-12-14","tipo_planificacion":"normal","nombre_sesion":"Ajena"}',
-      '[{"nombre_tarea":"Sentadilla","id_ejercicio":"a9a9a9a9-0000-0000-0000-000000000002"}]');
+      '[{"nombre_tarea":"Sentadilla","ejercicios":["a9a9a9a9-0000-0000-0000-000000000002"]}]');
     raise exception 'usó un ejercicio de otro entrenador';
   exception when insufficient_privilege then null; end;
   raise notice 'OK 4: no puede usar ejercicios de otro entrenador';
@@ -94,7 +96,7 @@ select pg_temp.como('otro');
 do $$ begin
   begin
     perform crear_sesion('{"nombre_grupo":"PRUEBA9","fecha_inicio":"2026-12-14","tipo_planificacion":"normal","nombre_sesion":"Intrusa"}',
-      '[{"nombre_tarea":"Sentadilla","id_ejercicio":"a9a9a9a9-0000-0000-0000-000000000002"}]');
+      '[{"nombre_tarea":"Sentadilla","ejercicios":["a9a9a9a9-0000-0000-0000-000000000002"]}]');
     raise exception 'creó una sesión en un grupo ajeno';
   exception when insufficient_privilege then null; end;
   raise notice 'OK 5: otro entrenador no puede crear sesiones en tu grupo';
@@ -106,7 +108,7 @@ select pg_temp.como('atl');
 do $$ begin
   begin
     perform crear_sesion('{"nombre_grupo":"PRUEBA9","fecha_inicio":"2026-12-14","tipo_planificacion":"normal","nombre_sesion":"Del atleta"}',
-      '[{"nombre_tarea":"Carrera","id_ejercicio":"a9a9a9a9-0000-0000-0000-000000000001"}]');
+      '[{"nombre_tarea":"Carrera","ejercicios":["a9a9a9a9-0000-0000-0000-000000000001"]}]');
     raise exception 'un atleta creó una sesión';
   exception when insufficient_privilege then null; end;
   raise notice 'OK 6: un atleta no puede crear sesiones';
