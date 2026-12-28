@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16131f">
+  <title>CRONOS · Tests</title>
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <a class="marca" href="entrenador.html" data-marca aria-label="Inicio"></a>
+    <nav class="cabecera-acciones" aria-label="Cuenta">
+      <span id="usuario-nombre"></span>
+      <a id="cambiar-panel" class="boton claro pequeno" hidden></a>
+      <button type="button" id="boton-salir" class="boton claro pequeno">Salir</button>
+    </nav>
+  </header>
+
+  <main id="contenido" class="ancho" hidden>
+    <p><a href="entrenador.html">← Volver al inicio</a></p>
+    <p id="aviso-general" class="aviso error" role="alert" hidden></p>
+    <p id="aviso-ok" class="aviso ok" role="status" hidden></p>
+    <h1>Tests VAM y 1RM</h1>
+
+    <section id="sin-grupos" class="tarjeta" hidden>
+      <h2>Primero, un grupo</h2>
+      <p class="muted">Para apuntar tests necesitas un grupo de entrenamiento con atletas.</p>
+      <a class="boton" href="entrenador.html#titulo-nuevo-grupo">Crear mi primer grupo</a>
+    </section>
+
+    <div id="zona-tests" hidden>
+      <!-- 1. Qué test y qué grupo -->
+      <div id="elegir-tipo" class="pestanas-grupos" role="group" aria-label="Tipo de test"></div>
+      <div id="elegir-grupo" class="pestanas-grupos" role="group" aria-label="Grupo"></div>
+      <p id="solo-entrenadores" class="aviso info" hidden>Solo los entrenadores apuntan resultados. Aquí puedes consultar los tests.</p>
+
+      <div class="columnas-tests">
+        <!-- 2. Apuntar resultados -->
+        <section id="registrar" class="tarjeta" aria-labelledby="titulo-registrar">
+          <h2 id="titulo-registrar">Apuntar resultados</h2>
+          <p id="explicacion" class="muted"></p>
+          <form id="form-tests" novalidate>
+            <div class="campo">
+              <label for="test-fecha">Fecha del test</label>
+              <input type="date" id="test-fecha" required aria-describedby="err-test-fecha">
+              <p id="err-test-fecha" class="error-campo" aria-live="polite"></p>
+            </div>
+            <div id="campo-ejercicio" class="campo" hidden>
+              <label for="test-ejercicio">Ejercicio</label>
+              <div class="con-boton">
+                <select id="test-ejercicio" aria-describedby="err-test-ejercicio"></select>
+                <button type="button" id="nuevo-ejercicio" class="boton secundario pequeno">Nuevo</button>
+              </div>
+              <p id="err-test-ejercicio" class="error-campo" aria-live="polite"></p>
+            </div>
+            <div id="caja-ejercicio" class="tarjeta caja-ejercicio sin-margen" hidden>
+              <div class="campo">
+                <label for="eje-nombre">Nombre del ejercicio nuevo</label>
+                <input type="text" id="eje-nombre" placeholder="Por ejemplo: sentadilla" aria-describedby="eje-nombre-error">
+                <p id="eje-nombre-error" class="error-campo" aria-live="polite"></p>
+              </div>
+              <div class="botones">
+                <button type="button" id="guardar-ejercicio" class="boton">Añadir ejercicio</button>
+                <button type="button" id="cancelar-ejercicio" class="boton secundario">Cancelar</button>
+              </div>
+            </div>
+            <p class="ayuda">Deja vacíos los atletas que no hayan hecho el test.</p>
+            <ul id="filas-atletas" class="lista"></ul>
+            <p id="filas-error" class="error-campo" role="alert"></p>
+            <p id="tests-error" class="aviso error" role="alert" hidden></p>
+            <button type="submit" id="guardar-tests" class="boton">Guardar resultados</button>
+          </form>
+        </section>
+
+        <!-- 3. Valores actuales e historial -->
+        <section class="tarjeta" aria-labelledby="titulo-valores">
+          <h2 id="titulo-valores" tabindex="-1">Valores actuales</h2>
+          <p class="muted">Cuenta el último test de cada atleta. Pulsa en un atleta para ver su historial.</p>
+          <ul id="valores" class="lista"></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/panel.js"></script>
+  <script src="js/calendario.js"></script>
+  <script src="js/valores-tests.js"></script>
+  <script src="js/tests.js"></script>
+</body>
+</html>
