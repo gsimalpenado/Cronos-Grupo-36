@@ -112,10 +112,11 @@
       window.Cronos.semanaAtleta({
         alFallar: avisoGeneral,
         sinPlanificar: "Tu entrenador aún no ha planificado esta semana",
+        sinAsignar: "Tu entrenador aún no te ha asignado una semana en estas fechas",
         tituloObjetivo: "Tu objetivo",
         faltaVam: "Sin test VAM: haz uno para ver tu ritmo.",
         falta1rm: "Sin test 1RM: haz uno para ver tus kg.",
-      }).ver({ grupo: ficha.data ? ficha.data.nombre_grupo : null, valores });
+      }).ver({ dni: cuenta.perfil.dni, grupo: ficha.data ? ficha.data.nombre_grupo : null, valores });
     })();
   </script>
 </body>

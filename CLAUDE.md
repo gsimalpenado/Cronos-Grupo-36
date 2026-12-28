@@ -49,7 +49,7 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 | `ejercicios.html` + `js/ejercicios.js` | Catálogo de ejercicios del entrenador: buscar, filtrar por categoría, crear, editar y borrar (`docs/ejercicios.md`) |
 | `tests.html` + `js/tests.js` | Tests VAM y 1RM: el entrenador apunta resultados de varios atletas, ve el historial y borra (`docs/tests.md`) |
 | `js/valores-tests.js` | Común a `tests.html`, `planificar.html` y `atleta.html`: fórmulas de VAM y 1RM, último test de cada atleta y su objetivo en una tarea, del % al ritmo o los kg (`Cronos.tests`). El objetivo se calcula, no se guarda |
-| `planificar.html` + `js/planificar.js` | Planificación: calendario semanal de cada grupo; «+» en un día crea una sesión con sus tareas (la semana se crea sola); cada sesión se puede editar y borrar (`docs/planificar.md`) |
+| `planificar.html` + `js/planificar.js` + `js/semanas.js` | Planificación: calendario semanal de cada grupo; crear, editar, copiar y borrar semanas, varias en las mismas fechas para distintos atletas; «+» en un día crea una sesión con sus tareas (la semana se crea sola); cada sesión se puede editar y borrar (`docs/planificar.md`) |
 | `nueva-contrasena.html`, `privacidad.html`, `404.html` | Páginas auxiliares |
 | `config.js` | Configuración de la app (nombre, logo, contacto, Supabase, versión de textos legales) |
 | `css/marca.css` | Colores de la app. `css/estilos.css`: estilos comunes, primero móvil |
@@ -76,7 +76,7 @@ aquí ni en ningún archivo del repositorio.
 Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`,
 `004_seguridad_por_rol`, `005_entrenadores_sin_club`, `006_obligatoriedad`,
 `007_reglas_del_modelo_ec`, `008_semanas_numero_y_fin`, `009_crear_sesion`,
-`010_ejercicios_categoria_e_indicaciones`, `011_tareas_con_varios_ejercicios`, `012_semanas_al_entrar_en_un_grupo`.
+`010_ejercicios_categoria_e_indicaciones`, `011_tareas_con_varios_ejercicios`, `012_semanas_al_entrar_en_un_grupo`, `013_guardar_semana`.
 
 El registro público («Allow new users to sign up») ya **se puede activar** cuando
 esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuenta
@@ -206,6 +206,13 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
   las de otros grupos y le apunta a la actual y las futuras, salvo si hay varias a la vez.
   La web solo cambia `atletas.nombre_grupo`.
 - Pruebas: `supabase/pruebas/012_pruebas.sql`.
+
+### Guardar semanas (migración 013)
+
+- Una semana **se crea y se edita siempre con** `Cronos.db.rpc("guardar_semana", { p_semana, p_atletas, p_anterior, p_copiar })`:
+  la semana, quién la sigue y sus sesiones, en una sola operación.
+- En unas mismas fechas un atleta sigue una sola semana, y **ve solo la que sigue**.
+- Pruebas: `supabase/pruebas/013_pruebas.sql`.
 
 ## Reglas para Claude
 

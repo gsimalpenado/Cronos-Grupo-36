@@ -21,7 +21,7 @@
   <main id="contenido" class="ancho" hidden>
     <p><a href="entrenador.html">← Volver al inicio</a></p>
     <h1>Planificación</h1>
-    <p class="muted">Elige el grupo, muévete por las semanas y pulsa <strong>«+»</strong> en un día para añadirle una sesión. Abre una sesión para editarla o borrarla.</p>
+    <p class="muted">Elige el grupo, muévete por las semanas y pulsa <strong>«+»</strong> en un día para añadirle una sesión. Puede haber varias semanas en las mismas fechas, cada una para unos atletas: por ejemplo, competición para unos y lesionados para otros.</p>
     <p id="aviso-general" class="aviso error" role="alert" hidden></p>
     <p id="aviso-ok" class="aviso ok" role="status" hidden></p>
 
@@ -48,6 +48,8 @@
           <button type="button" id="semana-siguiente" class="boton secundario pequeno" aria-label="Semana siguiente">›</button>
         </div>
         <p class="sin-margen"><button type="button" id="ir-hoy" class="enlace-boton">Ir a esta semana</button></p>
+        <!-- La semana que se ve: quién la sigue, editar, borrar o crear otra (js/semanas.js) -->
+        <div id="semana-elegida" class="semana-elegida"></div>
         <div id="dias" class="dias"></div>
       </section>
     </div>
@@ -114,6 +116,52 @@
       <div class="botones">
         <button type="submit" id="guardar-sesion" class="boton">Guardar sesión</button>
         <button type="button" id="cancelar-sesion" class="boton secundario">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Nueva semana, o editar una -->
+  <dialog id="dialogo-semana" class="dialogo" aria-labelledby="titulo-dialogo-semana">
+    <form id="form-semana" class="formulario" novalidate>
+      <h2 id="titulo-dialogo-semana" class="sin-margen">Nueva semana</h2>
+      <p id="semana-grupo" class="muted sin-margen"></p>
+      <div class="campo">
+        <label for="sem-fecha">Empieza el lunes</label>
+        <input type="date" id="sem-fecha" aria-describedby="ayuda-fecha sem-fecha-error">
+        <p id="ayuda-fecha" class="ayuda"></p>
+        <p id="sem-fecha-error" class="error-campo" aria-live="polite"></p>
+      </div>
+      <div class="campo">
+        <label for="sem-tipo">Tipo de semana</label>
+        <select id="sem-tipo" aria-describedby="sem-tipo-error"></select>
+        <p id="sem-tipo-error" class="error-campo" aria-live="polite"></p>
+      </div>
+      <div class="rejilla-2">
+        <div class="campo">
+          <label for="sem-numero">Nº de semana</label>
+          <input type="text" id="sem-numero" inputmode="numeric" aria-describedby="sem-numero-error">
+          <p id="sem-numero-error" class="error-campo" aria-live="polite"></p>
+        </div>
+        <div class="campo">
+          <label for="sem-km">Km previstos (opcional)</label>
+          <input type="text" id="sem-km" inputmode="decimal" placeholder="40" aria-describedby="sem-km-error">
+          <p id="sem-km-error" class="error-campo" aria-live="polite"></p>
+        </div>
+      </div>
+      <div id="campo-copiar" class="campo" hidden>
+        <label for="sem-copiar">Copiar las sesiones de otra semana (opcional)</label>
+        <select id="sem-copiar" aria-describedby="ayuda-copiar"></select>
+        <p id="ayuda-copiar" class="ayuda">Se copian con sus tareas, en el mismo día de la semana. Después puedes cambiarlas.</p>
+      </div>
+      <fieldset class="atletas-semana">
+        <legend>Atletas que la siguen</legend>
+        <p class="ayuda">En unas mismas fechas cada atleta sigue una sola semana: si marcas a uno que ya tenía otra, pasa a esta.</p>
+        <div id="sem-atletas" class="casillas-atletas"></div>
+      </fieldset>
+      <p id="semana-error" class="aviso error" role="alert" hidden></p>
+      <div class="botones">
+        <button type="submit" id="guardar-semana" class="boton">Guardar semana</button>
+        <button type="button" id="cancelar-semana" class="boton secundario">Cancelar</button>
       </div>
     </form>
   </dialog>
@@ -197,6 +245,7 @@
   <script src="js/panel.js"></script>
   <script src="js/calendario.js"></script>
   <script src="js/valores-tests.js"></script>
+  <script src="js/semanas.js"></script>
   <script src="js/planificar.js"></script>
 </body>
 </html>

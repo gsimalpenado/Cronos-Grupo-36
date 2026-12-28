@@ -278,6 +278,15 @@ dialog#dialogo-sesion::backdrop, .dialogo::backdrop { background: rgba(22, 19, 3
 .sesion > summary::after { content: "Ver tareas ▸"; font-size: .85rem; font-weight: 700; color: var(--marca-oscuro); }
 .sesion[open] > summary::after { content: "Ocultar ▾"; }
 
+.semana-elegida { display: grid; gap: .6rem; justify-items: center; text-align: center; }
+.semana-elegida .acciones { justify-content: center; }
+.pestanas-semanas { margin: 0; max-width: 100%; }
+.atletas-semana { border: 0; padding: 0; margin: 0; min-width: 0; }
+.atletas-semana legend { font-weight: 700; padding: 0; }
+.casillas-atletas { display: grid; margin-top: .5rem; }
+.casillas-atletas .casilla { align-items: center; }
+.casillas-atletas .casilla label { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 .3rem; }
+
 /* ---------- Catálogo de ejercicios (ejercicios.html) ---------- */
 #zona-ejercicios > .fila-titulo { margin-bottom: .75rem; }
 .dialogo { width: min(34rem, calc(100% - 1rem)); }

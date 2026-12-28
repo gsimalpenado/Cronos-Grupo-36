@@ -571,3 +571,20 @@ Al aplicarla, los atletas que ya estaban quedan apuntados a las semanas en curso
 de su grupo que nadie seguía. Cambiar el nombre de un grupo no quita ni añade semanas.
 
 Pruebas: `supabase/pruebas/012_pruebas.sql` (6 pruebas).
+
+
+# Migración 013: guardar una semana entera
+
+**No cambia el modelo E-R.** Función `guardar_semana` (`security invoker`: mandan las políticas RLS):
+
+| Dato | Qué es |
+|---|---|
+| `p_semana` | `nombre_grupo`, `fecha_inicio`, `fecha_fin`, `tipo_planificacion`, `numero_semana`, `volumen_km` |
+| `p_atletas` | DNI de los que la siguen. Dejan cualquier otra semana del grupo en esas fechas |
+| `p_anterior` | Al editar, la clave que tenía. Cambiar la clave mueve también sus sesiones y sus atletas |
+| `p_copiar` | Al crear, la semana de la que se copian las sesiones con sus tareas |
+
+Al aplicarla, las semanas antiguas que no seguía nadie quedan asignadas a los atletas de su
+grupo, para que las sigan viendo.
+
+Pruebas: `supabase/pruebas/013_pruebas.sql` (7 pruebas).

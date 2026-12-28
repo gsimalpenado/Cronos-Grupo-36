@@ -12,8 +12,9 @@ solo ve un **calendario**.
 |---|---|
 | Pestañas de grupos | Elige el grupo. También se puede abrir con `planificar.html?grupo=Medio%20fondo` |
 | Cabecera de la semana | «‹ Semana 2 · 7 – 13 dic ›»: las flechas van a la semana anterior o siguiente. Debajo, el tipo de semana, cuántas sesiones tiene y los km. «Ir a esta semana» vuelve a la actual |
+| La semana que se ve | Quién la sigue, los km que lleva de los previstos («6 de 40 km») y los botones «Editar semana», «Borrar semana» y «Otra semana en estas fechas» (o «Crear semana»). Si hay varias en las mismas fechas, se elige cuál se ve; «+» añade la sesión a esa. Avisa de los atletas que se han quedado sin semana |
 | Los 7 días | De lunes a domingo (en el móvil uno debajo de otro; en el ordenador, en columnas). Hoy va resaltado. Cada día enseña sus sesiones (hora, nombre, nº de tareas, tipo y km) o «Descanso». «Ver tareas» las despliega tal como las ve el atleta |
-| «Objetivos» | Al desplegar una sesión con % VAM o % 1RM: el ritmo o los kg de cada atleta del grupo, según su último test (ver `docs/tests.md`) |
+| «Objetivos» | Al desplegar una sesión con % VAM o % 1RM: el ritmo o los kg de cada atleta que sigue esa semana, según su último test (ver `docs/tests.md`) |
 | «Editar» y «Borrar» | Al desplegar una sesión. **Editar** abre la misma ventana con todo relleno, y además deja cambiar el día. **Borrar** pide una segunda pulsación, porque no se puede deshacer |
 | «+» de cada día | Abre la sesión de ese día: hora, tipo y sus **tareas**. El nombre ya no se escribe: se pone solo «Sesión del jueves 10» (la base de datos exige un nombre) |
 | Cada tarea | **Uno o varios ejercicios**, en el orden en que se hacen: «+ Otro ejercicio» añade una fila y «✕» la quita. «Crear uno nuevo» lo da de alta ahí mismo, con su categoría. Las flechas «↑» y «↓» cambian la tarea de sitio. Debajo, **«¿Qué datos lleva?»**: botones Repeticiones, Km, Duración, % VAM, % 1RM y Descanso; al marcar uno aparece su campo y al desmarcarlo se oculta y se borra. En «Más opciones»: parte de la sesión y nombre de la tarea |
@@ -21,6 +22,23 @@ solo ve un **calendario**.
 **Nombre de la tarea.** Si se deja vacío, se pone solo: el del ejercicio; si tiene varios de
 la misma categoría, la categoría («Movilidad»); y si son distintos, los dos primeros
 («carrera + comba…»). Mientras se escribe se ve cuál le tocaría.
+
+## Semanas completas
+
+Función 6 del plan. **No cambia el modelo E-R**: usa Semana y la relación *Sigue*, que ya existían.
+
+- **Tipo:** normal, carga, descarga, competición, lesionados, transición o pretemporada.
+- **Fechas:** siempre de lunes a domingo. Si se cambian al editar, sus sesiones se mueven
+  los mismos días, y «Sesión del jueves 10» pasa a llamarse como el día nuevo.
+- **Atletas que la siguen:** en unas mismas fechas cada atleta sigue una sola semana. Al
+  marcar a uno que ya tenía otra, pasa a esta. El atleta ve **solo la semana que sigue**.
+- **Copiar:** al crearla se pueden copiar las sesiones de otra semana del grupo, con sus
+  tareas y en el mismo día de la semana.
+- **Borrar:** borra también sus sesiones. Avisa de cuántas son y pide otra pulsación.
+- No puede haber dos semanas del mismo tipo en las mismas fechas: la clave de Semana es
+  fecha de inicio + tipo + grupo.
+
+Se guarda con `guardar_semana` (migración 013): la semana, sus atletas y sus sesiones, todo o nada.
 
 ## Cómo se guarda
 
@@ -56,15 +74,15 @@ datos», el desplegable se abre solo.
 - `public/planificar.html`: la estructura (calendario, diálogo y plantilla de una tarea).
 - `public/js/planificar.js`: la lógica. Los ayudantes sin pantalla (`numero`,
   `duracion`, `numeroNuevaSemana`, `kmSesion`, `nombreAutomatico`…) están en `Cronos.plan`.
+- `public/js/semanas.js`: elegir, crear, editar y borrar semanas (`Cronos.semanasPlan`).
 - `public/js/calendario.js`: dibuja la sesión (`tarjetaSesion`), igual aquí, en el inicio y
   en el panel del atleta. Aquí se le añaden los botones «Editar» y «Borrar».
 
 ## Pruebas
 
-`pruebas/web/probar_acceso.py`, pruebas C1–C20 y E1–E19 (varios ejercicios, ordenar, editar y borrar).
+`pruebas/web/probar_acceso.py`, pruebas C1–C20 y E1–E19 (varios ejercicios, ordenar, editar y borrar)
+y S1–S15 (semanas).
 
 ## Para más adelante
 
-- Copiar una semana entera o una sesión.
-- Cambiar el tipo de semana (por ejemplo «Semana de competición») o tener semanas solo para algunos atletas (lesionados).
 - Circuitos: necesitarán una función como `crear_sesion`, porque todo circuito tiene que tener tareas.

@@ -27,6 +27,9 @@ El atleta ve un **calendario de la semana**, igual que el del entrenador en
 - Debajo, **«Tus tests»**: su última VAM, su último 1RM de cada ejercicio y el
   historial (ver `docs/tests.md`).
 
+- Ve solo las semanas que **sigue** (`atletas_semanas`). Si su grupo tiene semana pero no se
+  la han asignado: «Tu entrenador aún no te ha asignado una semana en estas fechas».
+
 ## De dónde salen los datos
 
 Solo lecturas (`select`): `tests_vam` y `tests_1rm`, `atletas` (su grupo), `semanas` y `sesiones` con sus
