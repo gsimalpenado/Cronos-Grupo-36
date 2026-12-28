@@ -101,19 +101,32 @@
       $("semana-anterior").addEventListener("click", () => { lunes = sumarDias(lunes, -7); cargarSemana(); });
       $("semana-siguiente").addEventListener("click", () => { lunes = sumarDias(lunes, 7); cargarSemana(); });
       $("ir-hoy").addEventListener("click", () => { lunes = lunesDe(hoyTexto()); cargarSemana(); });
+      // Sus tests hacen falta también en la semana, para calcular su ritmo y sus kg
+      const misTests = Promise.all([cargarTests("vam", $("mi-vam")), cargarTests("rm", $("mi-rm"))]);
       cargarSemana();
-      cargarTests("vam", $("mi-vam"));
-      cargarTests("rm", $("mi-rm"));
+
+      // «Tu objetivo» en una tarea con % VAM o % 1RM
+      function cajaObjetivo(tarea, valores) {
+        const o = window.Cronos.tests.objetivo(tarea, valores);
+        if (!o) return null;
+        const caja = el("div", null, "objetivo");
+        caja.append(el("span", "Tu objetivo", "objetivo-titulo"));
+        for (const texto of o.textos) caja.append(el("strong", texto));
+        if (o.faltan.includes("VAM")) caja.append(el("span", "Sin test VAM: haz uno para ver tu ritmo."));
+        if (o.faltan.includes("1RM")) caja.append(el("span", "Sin test 1RM: haz uno para ver tus kg."));
+        return caja;
+      }
 
       // Se filtra por su DNI porque, si además es entrenador, las políticas
       // RLS también le dejan ver los tests de sus atletas.
+      // Devuelve sus tests (null si no se han podido cargar).
       async function cargarTests(tipo, caja) {
         const { TIPOS, actuales, ordenar, filaTest, fechaCorta, nombreEjercicio } = window.Cronos.tests;
         const { tabla, campos, clave, resultado } = TIPOS[tipo];
         const { data, error } = await db.from(tabla).select(campos).eq("dni_atleta", cuenta.perfil.dni).order("fecha", { ascending: false });
         caja.replaceChildren();
-        if (error) return caja.append(el("p", "No se han podido cargar tus tests: " + error.message, "aviso error"));
-        if (!data.length) return caja.append(el("p", "Todavía no tienes ningún test. Los apunta tu entrenador.", "muted sin-margen"));
+        if (error) { caja.append(el("p", "No se han podido cargar tus tests: " + error.message, "aviso error")); return null; }
+        if (!data.length) { caja.append(el("p", "Todavía no tienes ningún test. Los apunta tu entrenador.", "muted sin-margen")); return data; }
         for (const t of actuales(tipo, data)) {
           const p = el("p", null, "mi-valor");
           if (tipo === "rm") p.append(el("span", nombreEjercicio(t)));
@@ -125,16 +138,18 @@
         for (const t of ordenar(data, clave)) ul.append(filaTest(tipo, t));
         det.append(el("summary", "Ver historial (" + data.length + ")"), ul);
         caja.append(det);
+        return data;
       }
 
       async function cargarSemana() {
         const domingo = sumarDias(lunes, 6);
         // Cada parámetro de una tarea está en su tabla (migración 007): llega como objeto o null
-        const [ses, sem] = await Promise.all([
+        const [ses, sem, [vam, rm]] = await Promise.all([
           db.from("sesiones")
             .select(CAMPOS_SESION)
             .gte("fecha", lunes).lte("fecha", domingo).order("fecha").order("hora"),
           db.from("semanas").select("fecha_inicio, fecha_fin, tipo_planificacion, numero_semana").lte("fecha_inicio", domingo).gte("fecha_fin", lunes),
+          misTests,
         ]);
         if (ses.error || sem.error) return avisoGeneral("No se ha podido cargar tu semana: " + (ses.error || sem.error).message);
         const sesiones = ses.data.filter((x) => x.fecha >= lunes && x.fecha <= domingo);
@@ -150,7 +165,8 @@
         $("resumen-semana").textContent = partes.join(" · ");
         $("ir-hoy").hidden = lunes === lunesDe(hoyTexto());
 
-        pintarDias($("dias"), { lunes, sesiones, tarjeta: (x) => tarjetaSesion(x) });
+        const valores = vam && rm ? window.Cronos.tests.valoresDe(vam, rm) : null;
+        pintarDias($("dias"), { lunes, sesiones, tarjeta: (x) => tarjetaSesion(x, { objetivo: valores && ((t) => cajaObjetivo(t, valores)) }) });
       }
     })();
   </script>

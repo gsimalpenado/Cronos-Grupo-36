@@ -418,7 +418,7 @@ with sync_playwright() as p:
     oculto = pg.evaluate("Cronos.cal.tarjetaSesion({ nombre_sesion: 'x', fecha: '2026-01-01', tareas: [{ orden: 1, nombre_tarea: 'T', tareas_ejercicios: [{ orden: 1, ejercicios: null }] }] }).textContent")
     ok("E1b una tarea con un ejercicio que no puede ver esta cuenta se enseña igual", "T" in oculto, oculto)
     pg.click("#dias .sesion summary"); botones = pg.locator("#dias .acciones-sesion button")
-    ok("E2 cada sesión tiene «Editar» y «Borrar»", botones.all_inner_texts() == ["Editar", "Borrar"] and botones.nth(0).get_attribute("aria-label") == "Editar Series 6x400")
+    ok("E2 cada sesión tiene «Editar», «Borrar» y, si lleva % VAM o % 1RM, «Objetivos»", botones.all_inner_texts() == ["Editar", "Borrar", "Objetivos"] and botones.nth(0).get_attribute("aria-label") == "Editar Series 6x400")
     pg.screenshot(path="pruebas/web/capturas/m_sesion_acciones.png")
     botones.nth(0).click()
     T = lambda n: "#lista-tareas > li:nth-child(%d) " % n
@@ -472,6 +472,42 @@ with sync_playwright() as p:
     pg, errs = nueva(b, movil=False, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
     pg.goto(BASE + "planificar.html"); pg.wait_for_selector("#dias .sesion"); pg.click("#dias .sesion summary")
     pg.screenshot(path="pruebas/web/capturas/pc_sesion_acciones.png"); pg.click("#dias .acciones-sesion button"); pg.screenshot(path="pruebas/web/capturas/pc_editar_sesion.png")
+
+    # OBJETIVOS PERSONALES: % VAM → ritmo, % 1RM → kg (función 4)
+    pg, errs = nueva(b, sesion={"user": {"id": "u-atleta", "email": "atleta@x.es"}})
+    pg.goto(BASE + "atleta.html"); pg.wait_for_selector(".objetivo")
+    casos = pg.evaluate("""() => { const { objetivo, tiempo, valoresDe } = Cronos.tests;
+      const v = { vam: 17.38, rm: new Map([["s", 90.56], ["p", 60]]) }, ej = (id, n, o) => ({ orden: o, ejercicios: { id_ejercicio: id, nombre_ejercicio: n } });
+      const rm = (...e) => ({ tareas_1rm: { porcentaje_1rm: 75 }, tareas_ejercicios: e });
+      const val = valoresDe([{ id_test_vam: 1, fecha: "2026-01-01", vam: 15 }, { id_test_vam: 2, fecha: "2026-05-01", vam: "17.38" }],
+                            [{ id_test_1rm: 1, fecha: "2026-01-01", id_ejercicio: "s", valor_1rm: 80 }, { id_test_1rm: 2, fecha: "2026-02-01", id_ejercicio: "s", valor_1rm: 90.56 }]);
+      return [objetivo({ tareas_vam: { porcentaje_vam: 100 } }, v).textos, objetivo({ tareas_vam: { porcentaje_vam: 60 }, tareas_km: { km: 12 } }, { vam: 15, rm: new Map() }).textos,
+              objetivo(rm(ej("s", "sentadilla", 1)), v).textos, objetivo(rm(ej("p", "press", 2), ej("s", "sentadilla", 1), ej("x", "remo", 3)), v).textos,
+              objetivo({ ...rm(ej("x", "remo", 1)), tareas_vam: { porcentaje_vam: 80 } }, { vam: null, rm: new Map() }).faltan,
+              objetivo({ tareas_km: { km: 5 } }, v), [tiempo(59.6), tiempo(3725)], [val.vam, val.rm.get("s")]]; }""")
+    casos = json.loads(json.dumps(casos).replace("\\u00a0", " "))   # espacios que no parten la línea
+    ok("O1 cálculos: ritmo por km, tiempo en la distancia, kg por ejercicio, lo que falta y siempre el último test",
+       casos == [["17,4 km/h · 3:27/km"], ["9 km/h · 6:40/km · 12 km en 1:20:00"], ["67,9 kg"], ["sentadilla: 67,9 kg", "press: 45 kg"], ["VAM", "1RM"], None, ["1:00", "1:02:05"], [17.38, 90.56]], str(casos))
+    suyos = [t.replace("\xa0", " ") for t in pg.locator(".objetivo").all_inner_texts()]
+    ok("O2 el atleta ve su ritmo y su tiempo en cada tarea con % VAM", suyos == ["Tu objetivo\n12,2 km/h · 4:56/km · 2 km en 9:52", "Tu objetivo\n18,2 km/h · 3:17/km · 400 m en 1:19"], str(suyos))
+    ok("O3 móvil: nada se sale y sin errores", pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and not errs, str(errs))
+    pg.locator("#dias .dia-hoy").screenshot(path="pruebas/web/capturas/m_atleta_objetivos.png")
+    pg, errs = nueva(b, sesion={"user": {"id": "u-doble", "email": "doble@x.es"}})
+    pg.goto(BASE + "atleta.html"); pg.wait_for_selector(".objetivo")
+    ok("O4 sin tests → le dice qué test le falta", "Sin test VAM: haz uno para ver tu ritmo." in pg.locator(".objetivo").first.inner_text() and not errs, str(errs))
+    pg, errs = nueva(b, sesion={"user": {"id": "u-atleta", "email": "atleta@x.es"}})
+    pg.add_init_script("window.__falloTests = true"); pg.goto(BASE + "atleta.html"); pg.wait_for_selector("#dias .sesion")
+    ok("O5 si los tests no cargan, la semana sale igual y no dice que le falta un test", pg.locator(".objetivo").count() == 0 and "No se han podido cargar" in txt(pg, "#mi-vam") and not errs, str(errs))
+    pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
+    pg.goto(BASE + "planificar.html"); pg.wait_for_selector("#dias .sesion"); pg.click("#dias .sesion summary"); pg.click("#dias >> text=Objetivos"); pg.wait_for_selector(".objetivos-tarea")
+    filas = [t.replace("\xa0", " ") for t in pg.locator(".objetivos-tarea").nth(1).locator("li").all_inner_texts()]; lista = txt(pg, "#lista-objetivos")
+    ok("O6 el entrenador ve el objetivo de cada atleta del grupo en cada tarea, y a quién le falta el test",
+       "400 m · 105 % VAM" in lista and any("Lucía Atleta" in f and "18,2 km/h · 3:17/km · 400 m en 1:19" in f for f in filas) and any("Hugo Corredor" in f and "Sin test VAM" in f for f in filas), lista)
+    ok("O7 móvil: la ventana no se sale y se cierra con el botón", pg.evaluate("(d => d.scrollWidth <= d.clientWidth)(document.getElementById('dialogo-objetivos'))"))
+    pg.screenshot(path="pruebas/web/capturas/m_objetivos.png")
+    pg.click("#cerrar-objetivos"); cerrada = not pg.is_visible("#dialogo-objetivos")
+    pg.evaluate("window.__falloTests = true"); pg.click("#dias >> text=Objetivos"); pg.wait_for_selector("#lista-objetivos .error")
+    ok("O8 si los tests no cargan, lo dice", cerrada and "No se han podido cargar los tests" in txt(pg, "#lista-objetivos") and not errs, str(errs))
 
     # DOBLE ROL, PENDIENTE, MENOR
     pg, errs = nueva(b, sesion={"user": {"id": "u-doble", "email": "doble@x.es"}})

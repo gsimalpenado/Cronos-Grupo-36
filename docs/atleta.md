@@ -20,6 +20,8 @@ El atleta ve un **calendario de la semana**, igual que el del entrenador en
   sus tareas con todos sus datos: repeticiones, ejercicio, parte de la sesión,
   km, duración, % VAM, % 1RM y descanso, en el orden que ha puesto el entrenador.
   Si una tarea tiene varios ejercicios, salen todos debajo. Las de hoy salen abiertas.
+- **«Tu objetivo»**: en las tareas con % VAM o % 1RM, su ritmo o sus kg, calculados con
+  su último test (ver `docs/tests.md`).
 - **«Cómo se hace»** abre las indicaciones y el vídeo de cada ejercicio, si los tiene
   (ver `docs/ejercicios.md`).
 - Debajo, **«Tus tests»**: su última VAM, su último 1RM de cada ejercicio y el

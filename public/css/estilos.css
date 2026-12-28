@@ -233,6 +233,11 @@ a.chip { min-height: 44px; }
 .sesion[open] > summary { border-bottom: 1px solid #f3c2ad; }
 .sesion .tareas { padding: .4rem .7rem .6rem 1.8rem; margin: 0; font-size: .95rem; }
 .acciones-sesion { padding: 0 .7rem .7rem; }
+.objetivo { display: grid; gap: .1rem; margin: .35rem 0; padding: .4rem .6rem; border-radius: .5rem; background: var(--tarjeta); font-size: .9rem; overflow-wrap: anywhere; }
+.objetivo-titulo { font-size: .8rem; font-weight: 700; color: var(--marca-oscuro); }
+.objetivos-tarea { margin: 1rem 0; }
+.objetivos-tarea h3 { margin: 0; font-size: 1.05rem; }
+.objetivo-atleta { display: grid; text-align: right; }
 .ejercicios-tarea { padding-left: 1.1rem; margin: .15rem 0 0; }
 .elegir-ejercicios, .elegir-parametros { border: 0; padding: 0; margin: 0; min-width: 0; }
 .elegir-parametros { margin: .75rem 0 .25rem; }

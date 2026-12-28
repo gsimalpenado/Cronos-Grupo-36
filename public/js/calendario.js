@@ -107,7 +107,8 @@
   //   conGrupo: true → añade el grupo (el entrenador puede tener varios)
   //   abierta → si se ven ya sus tareas (si no se dice, solo las de hoy)
   //   acciones: botones que van debajo de las tareas (Editar, Borrar)
-  function tarjetaSesion(x, { conGrupo = false, abierta = x.fecha === hoyTexto(), acciones = [] } = {}) {
+  //   objetivo(tarea) → opcional: lo que se enseña bajo sus datos (el ritmo o los kg del atleta), o null
+  function tarjetaSesion(x, { conGrupo = false, abierta = x.fecha === hoyTexto(), acciones = [], objetivo = null } = {}) {
     const li = el("li");
     const det = el("details", null, "sesion");
     det.open = abierta;
@@ -130,6 +131,8 @@
       const datos = [t.parte_sesion, kmT != null ? formatoKm(kmT) + " km" : null, dur, vam != null ? formatoKm(vam) + " % VAM" : null,
                      rm != null ? formatoKm(rm) + " % 1RM" : null, desc ? "descanso " + desc : null].filter(Boolean);
       if (datos.length) tarea.append(el("span", datos.join(" · "), "tarea-datos"));
+      const suyo = objetivo && objetivo(t);
+      if (suyo) tarea.append(suyo);
       if (unico) {
         const como = comoSeHace(unico);
         if (como) tarea.append(como);
