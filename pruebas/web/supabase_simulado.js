@@ -178,6 +178,16 @@
         DATOS.atletas = DATOS.atletas.map((x) => (suyo.includes(x) ? { ...x, ...filas } : x));
         return { data: suyo, error: null };
       }
+      if (tabla === "semanas" && modo === "select" && !filtros.nombre_grupo) {      // los avisos piden cada semana con sus atletas y sus sesiones
+        if (window.__falloAvisos) return { data: null, error: { message: "sin conexión" } };
+        const de = (s, t) => DATOS[t].filter((x) => x.fecha_inicio === s.fecha_inicio && x.tipo_planificacion === s.tipo_planificacion && x.nombre_grupo === s.nombre_grupo);
+        return { data: DATOS.semanas.map((s) => ({ ...s, atletas_semanas: de(s, "atletas_semanas"), sesiones: de(s, "sesiones") })), error: null };
+      }
+      if (tabla === "solicitudes_inscripcion" && modo === "select") {
+        const todas = filtros.dni_atleta ? DATOS[tabla].filter((x) => x.dni_atleta === filtros.dni_atleta)
+          : DATOS.competiciones.flatMap((k) => (k.solicitudes_inscripcion || []).filter((s) => s.estado === filtros.estado).map((s) => ({ ...s, id_competicion: k.id_competicion })));
+        return { data: todas.map((s) => ({ ...s, competiciones: { ...comp(s.id_competicion), dni_entrenador: "22222222J" } })), error: window.__falloCompeticiones || null };
+      }
       if (["sesiones", "semanas"].includes(tabla) && filtros.nombre_grupo) return { data: DATOS[tabla].filter((x) => x.nombre_grupo === filtros.nombre_grupo), error: null };
       if (["atletas_competiciones", "inscripciones_pruebas", "puntuaciones_equipo", "solicitudes_inscripcion"].includes(tabla)) return { data: DATOS[tabla].filter((x) => x.dni_atleta === filtros.dni_atleta), error: window.__falloCompeticiones || null };
       if (tabla === "atletas" && filtros.dni_atleta) {

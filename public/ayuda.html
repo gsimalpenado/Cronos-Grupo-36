@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16131f">
+  <title>CRONOS · Guía de uso</title>
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <a class="marca" href="index.html" data-marca aria-label="Inicio"></a>
+  </header>
+
+  <main>
+    <article class="tarjeta guia">
+      <p><a href="index.html">← Volver a la app</a></p>
+      <h1>Guía de uso</h1>
+      <nav aria-label="Apartados de la guía">
+        <ul>
+          <li><a href="#entrar">Entrar por primera vez</a></li>
+          <li><a href="#atleta">Si eres atleta</a></li>
+          <li><a href="#entrenador">Si eres entrenador o entrenadora</a></li>
+          <li><a href="#dudas">Dudas frecuentes</a></li>
+        </ul>
+      </nav>
+
+      <h2 id="entrar">Entrar por primera vez</h2>
+      <ul>
+        <li><strong>Si entrenas a otros:</strong> pulsa «Crear cuenta» y elige entrenador. No necesitas permiso de nadie.</li>
+        <li><strong>Si eres atleta:</strong> pide a tu entrenador el código o el enlace de tu grupo. Sin código también puedes
+          registrarte: escribe el correo de tu entrenador y le llegará tu solicitud.</li>
+        <li><strong>Si has olvidado la contraseña:</strong> usa el enlace de la pantalla de entrar. Recibirás un correo para poner otra.</li>
+      </ul>
+
+      <h2 id="atleta">Si eres atleta</h2>
+      <ul>
+        <li><strong>Avisos:</strong> tus tests y competiciones de los próximos 7 días, los plazos que se acaban y la respuesta a tus solicitudes.</li>
+        <li><strong>Tu semana:</strong> los 7 días con tus sesiones. Pulsa en una sesión para ver sus tareas y circuitos. Si ya tienes
+          tests, verás <strong>«Tu objetivo»</strong>: el ritmo o los kilos que te tocan a ti.</li>
+        <li><strong>Tus competiciones:</strong> hasta el último día del plazo puedes inscribirte, cambiar tus pruebas o anular la
+          inscripción. Después puedes pulsar «Solicitar plaza», y decide tu entrenador.</li>
+        <li><strong>Tus tests:</strong> los que tienes programados, tu última VAM, tu 1RM de cada ejercicio y el historial.
+          Los resultados los apunta tu entrenador.</li>
+      </ul>
+
+      <h2 id="entrenador">Si eres entrenador o entrenadora</h2>
+      <h3>Los primeros pasos</h3>
+      <ol>
+        <li>En el inicio, crea un grupo.</li>
+        <li>Pulsa «Crear código para invitar atletas» y compártelo. Sirve para 10 atletas durante 30 días.</li>
+        <li>Añade tus ejercicios en el catálogo. También puedes crearlos mientras preparas una sesión.</li>
+        <li>En «Programar sesión», pulsa «+» en un día. La semana se crea sola.</li>
+      </ol>
+      <h3>Qué hay en cada página</h3>
+      <ul>
+        <li><strong>Avisos (en el inicio):</strong> solicitudes por responder, tests sin apuntar, grupos con la semana sin planificar y
+          atletas sin semana. Cada aviso te lleva a donde se resuelve, y desaparece solo cuando lo haces.</li>
+        <li><strong>Programar sesión:</strong> crea, copia, cambia y borra semanas y sesiones. En las mismas fechas puede haber
+          varias semanas, por ejemplo una para los lesionados. Con «Objetivos» ves el ritmo o los kilos de cada atleta.</li>
+        <li><strong>Circuitos:</strong> se crean dentro de una sesión, repartiendo sus tareas en bloques.</li>
+        <li><strong>Mis atletas:</strong> la ficha de cada uno, con sus tests, su semana y sus competiciones. «Editar ficha» cambia sus datos o su grupo.</li>
+        <li><strong>Competiciones:</strong> crea la competición con su fecha límite y sus pruebas. Inscribe atletas, responde a sus
+          solicitudes, y apunta los resultados y las clasificaciones por equipos.</li>
+        <li><strong>Tests VAM y 1RM:</strong> programa un test y convoca a tus atletas. El día del test, «Apuntar resultados» te saca
+          solo a los convocados. La VAM y el 1RM se calculan solos.</li>
+        <li><strong>Catálogo de ejercicios:</strong> cada ejercicio con su categoría, sus indicaciones y un vídeo.</li>
+      </ul>
+
+      <h2 id="dudas">Dudas frecuentes</h2>
+      <h3>No veo mi ritmo ni mis kilos</h3>
+      <p>Hace falta un test: de VAM para los ritmos y de 1RM, con ese mismo ejercicio, para los kilos. También hace falta que la
+        tarea lleve un porcentaje.</p>
+      <h3>Mi atleta no ve la sesión que he creado</h3>
+      <p>Cada atleta ve solo la semana que sigue. En «Programar sesión», pulsa «Editar semana» y comprueba que está marcado.</p>
+      <h3>No puedo borrar un ejercicio</h3>
+      <p>Se usa en una tarea o en un test. Si lo borraras, se perderían esos datos.</p>
+      <h3>¿Quién ve mis datos?</h3>
+      <p>Tú y tu entrenador. Está explicado en <a href="privacidad.html">términos y privacidad</a>.</p>
+      <h3>Algo no funciona</h3>
+      <p>Escríbenos a <a data-contacto></a> y cuéntanos qué has pulsado y qué mensaje ha salido.</p>
+    </article>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/comun.js"></script>
+</body>
+</html>
