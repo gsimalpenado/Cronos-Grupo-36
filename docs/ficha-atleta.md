@@ -12,7 +12,7 @@ regla automática en la base de datos (migración 012).
    se puede cambiar, porque es lo que une la ficha con su cuenta.
 4. **Cambiarlo de grupo**, entre los grupos del mismo entrenador.
 
-Las competiciones saldrán vacías hasta que se puedan crear (función 8).
+Las competiciones se crean en `competiciones.html` (ver `docs/competiciones.md`).
 
 ## Cómo encaja en el modelo E-R
 

@@ -12,12 +12,11 @@
 // =====================================================================
 (function () {
   const { db, $, abrirPanel, el, avisoGeneral, edad, hoyTexto } = window.Cronos;
-  const { valor, rango } = window.Cronos.cal;
   const { conComa, fechaCorta, actuales, tarjetaTests, valoresDeTarjetas } = window.Cronos.tests;
+  const { deAtleta } = window.Cronos.comp;
 
   // atletas.categoria_deportiva es texto libre: si un atleta tiene otra, se respeta
   const CATEGORIAS_DEPORTIVAS = ["Sub-10", "Sub-12", "Sub-14", "Sub-16", "Sub-18", "Sub-20", "Sub-23", "Sénior", "Máster"];
-  const SI_NO = { si: "sí", no: "no", "no ofertado": "no ofertado" };
 
   const estado = { grupos: [], atletas: [], vam: new Map(), dni: null };
   let semana = null;
@@ -123,7 +122,7 @@
     });
     const valores = valoresDeTarjetas([tarjetaTests(vam, "vam", a.dni_atleta, sinTests), tarjetaTests(rm, "rm", a.dni_atleta, sinTests)]);
     semana.ver({ dni: a.dni_atleta, grupo: a.nombre_grupo, valores });
-    cargarCompeticiones(a);
+    deAtleta($("ficha-competiciones"), { dni: a.dni_atleta, enlazar: true, vacio: "No participa en ninguna competición." });
   }
 
   function pintarDatos(a) {
@@ -133,49 +132,6 @@
       ...[a.categoria_deportiva, a.sexo, a.fecha_nacimiento ? fechaCorta(a.fecha_nacimiento) + " (" + edad(a.fecha_nacimiento) + " años)" : null]
         .filter(Boolean).map((t) => el("span", t, "chip")));
     $("apuntar-test").href = "tests.html?grupo=" + encodeURIComponent(a.nombre_grupo);
-  }
-
-  // Participa en (dorsal, bus, alojamiento) y Está inscrita en (resultado, puesto)
-  async function cargarCompeticiones(a) {
-    const caja = el("div");
-    caja.append(el("p", "Cargando…", "muted"));
-    $("ficha-competiciones").replaceChildren(caja);
-    const [part, insc] = await Promise.all([
-      db.from("atletas_competiciones")
-        .select("dorsal, bus_equipo, alojamiento, competiciones(id_competicion, nombre_competicion, temporada, fecha_inicio, fecha_fin, lugar)")
-        .eq("dni_atleta", a.dni_atleta),
-      db.from("inscripciones_pruebas")
-        .select("resultado, puesto, pruebas_competicion(id_competicion, nombre_prueba_competicion)")
-        .eq("dni_atleta", a.dni_atleta),
-    ]);
-    caja.replaceChildren();
-    const error = part.error || insc.error;
-    if (error) return caja.append(el("p", "No se han podido cargar sus competiciones: " + error.message, "aviso error"));
-    // De la más nueva a la más antigua; las que no tienen fecha, al principio
-    const suyas = part.data.filter((x) => x.competiciones)
-      .sort((x, y) => (y.competiciones.fecha_inicio || "9999").localeCompare(x.competiciones.fecha_inicio || "9999"));
-    if (!suyas.length) return caja.append(el("p", "No participa en ninguna competición.", "muted"));
-
-    const lista = el("ul", null, "lista");
-    for (const x of suyas) {
-      const c = x.competiciones, fin = c.fecha_fin || c.fecha_inicio, pasada = Boolean(fin) && fin < hoyTexto();
-      const li = el("li");
-      const fechas = !c.fecha_inicio ? "Sin fecha"
-        : !c.fecha_fin || c.fecha_fin === c.fecha_inicio ? fechaCorta(c.fecha_inicio) : rango(c.fecha_inicio, c.fecha_fin) + " " + c.fecha_fin.slice(0, 4);
-      li.append(el("strong", c.nombre_competicion + " " + c.temporada), el("p", [fechas, c.lugar].filter(Boolean).join(" · "), "muted sin-margen"));
-      const pruebas = insc.data.filter((i) => valor(i.pruebas_competicion, "id_competicion") === c.id_competicion);
-      const textos = pruebas.map((i) => i.pruebas_competicion.nombre_prueba_competicion + (pasada || i.resultado
-        ? ": " + (i.resultado || "sin resultado") + (i.puesto ? " · " + i.puesto + ".º" : "") : ""));
-      if (!pasada) textos.push(...[x.dorsal != null ? "Dorsal " + x.dorsal : null, x.bus_equipo ? "Bus: " + SI_NO[x.bus_equipo] : null,
-        x.alojamiento ? "Alojamiento: " + SI_NO[x.alojamiento] : null].filter(Boolean));
-      if (textos.length) {
-        const datos = el("p", null, "datos-competicion");
-        for (const t of textos) datos.append(el("span", t, "chip"));
-        li.append(datos);
-      }
-      lista.append(li);
-    }
-    caja.append(lista);
   }
 
   // ---------------------------------------------------------------

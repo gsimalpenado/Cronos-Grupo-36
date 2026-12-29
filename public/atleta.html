@@ -47,6 +47,10 @@
       <div id="dias" class="dias"></div>
     </section>
 
+    <!-- Sus competiciones y las próximas de su entrenador (solo lectura) -->
+    <h2 class="titulo-seccion">Tus competiciones</h2>
+    <div id="mis-competiciones"><p class="muted">Cargando…</p></div>
+
     <!-- Sus tests: el valor que cuenta ahora y todo el historial (solo lectura) -->
     <h2 class="titulo-seccion">Tus tests</h2>
     <div class="rejilla-grupos">
@@ -67,6 +71,7 @@
   <script src="js/panel.js"></script>
   <script src="js/calendario.js"></script>
   <script src="js/valores-tests.js"></script>
+  <script src="js/ver-competiciones.js"></script>
   <script src="js/semana-atleta.js"></script>
   <script>
     // Panel del atleta: calendario de la semana con todas sus sesiones.
@@ -84,7 +89,7 @@
       // Tu grupo y quién lo entrena: atletas → grupos_entrenamiento → entrenadores
       // (las claves ajenas permiten traerlo todo en una sola consulta)
       const ficha = await db.from("atletas")
-        .select("nombre_grupo, grupos_entrenamiento(entrenadores(nombre_apellidos))")
+        .select("nombre_grupo, grupos_entrenamiento(dni_entrenador, entrenadores(nombre_apellidos))")
         .eq("dni_atleta", cuenta.perfil.dni).maybeSingle();
       if (ficha.error) {
         $("grupo-nombre").textContent = "No se ha podido cargar";
@@ -96,6 +101,12 @@
         const entrenador = valor(valor(ficha.data.grupos_entrenamiento, "entrenadores") , "nombre_apellidos");
         $("grupo-entrenador").textContent = entrenador ? "Entrena: " + entrenador : "Sin entrenador asignado";
       }
+
+      // Sus competiciones (js/ver-competiciones.js) y las próximas de SU entrenador
+      window.Cronos.comp.deAtleta($("mis-competiciones"), {
+        dni: cuenta.perfil.dni, entrenador: ficha.data ? valor(ficha.data.grupos_entrenamiento, "dni_entrenador") : null,
+        vacio: "Todavía no participas en ninguna competición.",
+      });
 
       // Sus tests hacen falta también en la semana, para calcular su ritmo y sus kg.
       // Se filtra por su DNI porque, si además es entrenador, las políticas
