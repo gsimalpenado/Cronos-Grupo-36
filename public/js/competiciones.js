@@ -13,9 +13,9 @@
 // =====================================================================
 (function () {
   const { db, $, el, abrirPanel, avisoGeneral, hoyTexto, confirmado } = window.Cronos;
-  const { sumarDias } = window.Cronos.cal;
+  const { sumarDias, aTexto } = window.Cronos.cal;
   const { fechaCorta } = window.Cronos.tests;
-  const { TIPOS, FASES, nombre, esPasada, plazoCerrado, hora, fechas, plazo, pruebasDe, chips } = window.Cronos.comp;
+  const { TIPOS, FASES, nombre, esPasada, plazoCerrado, hora, fechas, plazo, pruebasDe, chips, llano, casilla, casillasPruebas } = window.Cronos.comp;
 
   const APARTADOS = { pruebas: "Pruebas", inscritos: "Inscritos", resultados: "Resultados", equipos: "Equipos" };
   // Un tiempo (21:44, 1:53.40), una marca (12.31, 6,45), unos puntos (5210) o dnf, dns, dq
@@ -29,11 +29,14 @@
   const nombreAtleta = (dni) => elAtleta(dni).nombre_apellidos;
   const limpio = (id) => $(id).value.trim().replace(/\s+/g, " ");
   const cuantos = (n, uno, varios) => n + " " + (n === 1 ? uno : varios);
-  // Para comparar categorías sin fijarse en espacios, guiones ni tildes: "Sub-23 F" → "sub23f"
-  const llano = (t) => String(t || "").normalize("NFD").replace(/[^a-z0-9]/gi, "").toLowerCase();
 
   // Todas las inscripciones en pruebas de una competición, cada una con su prueba
   const inscripcionesDe = (c) => pruebasDe(c).flatMap((p) => (p.inscripciones_pruebas || []).map((i) => ({ ...i, prueba: p })));
+
+  // Solicitudes sin responder, de la más antigua a la más nueva (migración 017).
+  // Si ya ha pasado la competición no hay nada que decidir.
+  const pendientes = (c) => (esPasada(c) ? [] : (c.solicitudes_inscripcion || []).filter((s) => s.estado === "pendiente"))
+    .sort((a, b) => a.fecha_solicitud.localeCompare(b.fecha_solicitud));
 
   function mostrarOk(texto) {
     const p = $("aviso-ok");
@@ -76,6 +79,7 @@
       db.from("competiciones").select("*, atletas_competiciones(dni_atleta, dorsal, bus_equipo, alojamiento), " +
         "pruebas_competicion(id_prueba_competicion, nombre_prueba_competicion, fase, hora_prueba, pruebas(id_prueba, disciplina, categoria, tipo), " +
         "inscripciones_pruebas(dni_atleta, resultado, puesto)), " +
+        "solicitudes_inscripcion(id_solicitud, dni_atleta, fecha_solicitud, bus_equipo, alojamiento, mensaje, estado, solicitudes_inscripcion_pruebas(id_prueba_competicion)), " +
         "clasificaciones_equipos(id_clasificacion, nombre_clasificacion, categoria, puesto, puntuaciones_equipo(dni_atleta, id_prueba_competicion))")
         .eq("dni_entrenador", estado.dni).order("fecha_inicio"),
       db.from("pruebas").select("id_prueba, nombre_prueba, disciplina, categoria").eq("dni_entrenador", estado.dni),
@@ -132,6 +136,7 @@
       const conResultado = insc.filter((i) => i.resultado).length;
       a.append(texto, chips([cuantos((c.pruebas_competicion || []).length, "prueba", "pruebas"), cuantos((c.atletas_competiciones || []).length, "inscrito", "inscritos"),
         esPasada(c) ? cuantos(conResultado, "resultado", "resultados") + (insc.length > conResultado ? " de " + insc.length : "") : plazo(c)]));
+      if (pendientes(c).length) a.lastChild.append(el("span", cuantos(pendientes(c).length, "solicitud por responder", "solicitudes por responder"), "chip chip-aviso"));
       li.append(a);
       return li;
     }));
@@ -146,7 +151,7 @@
     $("aviso-ok").hidden = true;
     $("vista-lista").hidden = Boolean(c);
     $("vista-detalle").hidden = !c;
-    if (c) { estado.apartado = esPasada(c) ? "resultados" : "pruebas"; pintarDetalle(); } else pintarLista();
+    if (c) { estado.apartado = esPasada(c) ? "resultados" : pendientes(c).length ? "inscritos" : "pruebas"; pintarDetalle(); } else pintarLista();
     window.scrollTo(0, 0);
     $(c ? "com-titulo" : "titulo-lista").focus({ preventScroll: true });
   }
@@ -198,6 +203,32 @@
     }), "Todavía no hay pruebas. Añade las que vayan a hacer tus atletas.")];
   }
 
+  // Peticiones de atletas que llegan tarde: aceptar abre la inscripción ya rellena
+  function solicitudesDe(c) {
+    if (!pendientes(c).length) return [];
+    const ul = el("ul", null, "lista lista-solicitudes");
+    ul.append(...pendientes(c).map((s) => {
+      const quien = nombreAtleta(s.dni_atleta), ids = s.solicitudes_inscripcion_pruebas.map((x) => x.id_prueba_competicion);
+      const pruebas = pruebasDe(c).filter((p) => ids.includes(p.id_prueba_competicion)).map((p) => p.nombre_prueba_competicion);
+      return ficha([el("strong", quien), el("p", pruebas.join(", ") || "Sin pruebas elegidas", "sin-margen"),
+        ...(s.mensaje ? [el("p", "«" + s.mensaje + "»", "sin-margen")] : []),
+        chips(["Pedida el " + fechaCorta(aTexto(new Date(s.fecha_solicitud))), c.oferta_bus ? "Bus: " + (s.bus_equipo === "si" ? "sí" : "no") : null,
+          c.oferta_alojamiento ? "Alojamiento: " + (s.alojamiento === "si" ? "sí" : "no") : null])],
+      [boton("Aceptar", "boton pequeno", () => abrirInscripcion(null, s), "Aceptar la solicitud de " + quien),
+        boton("Rechazar", "boton secundario pequeno", (b) => rechazar(b, s, quien), "Rechazar la solicitud de " + quien)]);
+    }));
+    return [el("h2", "Solicitudes fuera de plazo", "titulo-competiciones"), ul];
+  }
+
+  async function rechazar(b, s, quien) {
+    if (!confirmado(b, "la solicitud de " + quien)) return;
+    b.disabled = true;
+    const { data, error } = await db.from("solicitudes_inscripcion").update({ estado: "rechazada" })
+      .eq("id_solicitud", s.id_solicitud).eq("estado", "pendiente").select("id_solicitud");
+    if (error || !data.length) { b.disabled = false; return avisoGeneral(error ? mensajeError(error) : "Esa solicitud ya no está pendiente. Recarga la página."); }
+    await terminar(null, "Solicitud de " + quien + " rechazada. Lo verá en su panel.", "#apartado button");
+  }
+
   function apartadoInscritos(c) {
     const libres = estado.atletas.some((a) => !(c.atletas_competiciones || []).some((x) => x.dni_atleta === a.dni_atleta));
     const filas = [...(c.atletas_competiciones || [])].sort((a, b) => nombreAtleta(a.dni_atleta).localeCompare(nombreAtleta(b.dni_atleta), "es")).map((x) => {
@@ -210,7 +241,7 @@
         boton("Quitar", "boton secundario pequeno", (b) => borrar(b, "la inscripción de " + quien, "atletas_competiciones", { id_competicion: c.id_competicion, dni_atleta: x.dni_atleta }),
           "Quitar a " + quien + " de la competición, con sus resultados")]);
     });
-    const caja = [];
+    const caja = solicitudesDe(c);
     if (libres) caja.push(anadir("Inscribir atleta", () => abrirInscripcion()));
     else caja.push(el("p", estado.atletas.length ? "Todos tus atletas están inscritos." : "Aún no tienes atletas en tus grupos.", "muted"));
     if (c.oferta_bus || c.oferta_alojamiento) {
@@ -343,11 +374,11 @@
   async function enviar(form, botonId, errorId, accion, despues) {
     const mal = form.querySelector("[aria-invalid]");
     if (mal) return (mal.matches("fieldset") ? mal.querySelector("input") || mal : mal).focus();
-    const b = $(botonId);
+    const b = $(botonId), texto = b.textContent;
     b.disabled = true; b.textContent = "Guardando…";
     $(errorId).hidden = true;
     const r = await accion();
-    b.disabled = false; b.textContent = "Guardar";
+    b.disabled = false; b.textContent = texto;
     if (r.fallo) return;
     if (r.error || (r.data && Array.isArray(r.data) && !r.data.length)) {
       $(errorId).textContent = mensajeError(r.error);
@@ -472,27 +503,21 @@
   }
 
   // ---- Inscripción ----
-  // ¿Es una prueba de su categoría? "Sub-23 F" para una atleta Sub-23
-  function esDeSuCategoria(a, p) {
-    const suya = llano(a.categoria_deportiva), categoria = llano(p.pruebas && p.pruebas.categoria);
-    if (!suya || !categoria.startsWith(suya)) return false;
-    const resto = categoria.slice(suya.length);
-    return !resto || resto[0] === llano(a.sexo)[0];
-  }
-
-  function abrirInscripcion(x) {
-    const c = actual();
+  // x: inscripción que se edita · s: solicitud que se acepta · nada: una nueva
+  function abrirInscripcion(x, s) {
+    const c = actual(), previo = x || s;
     estado.editando = x || null;
+    estado.solicitud = s || null;
     limpiarErrores($("form-inscripcion"));
-    $("titulo-inscripcion").textContent = x ? "Inscripción de " + nombreAtleta(x.dni_atleta) : "Inscribir atleta";
+    $("titulo-inscripcion").textContent = s ? "Aceptar a " + nombreAtleta(s.dni_atleta) : x ? "Inscripción de " + nombreAtleta(x.dni_atleta) : "Inscribir atleta";
     $("fuera-de-plazo").hidden = Boolean(x) || !plazoCerrado(c) || esPasada(c);
     $("fuera-de-plazo").textContent = "Fuera de plazo: terminó el " + fechaCorta(c.fecha_limite_inscripcion || hoyTexto()) + ". Puedes inscribirlo si la organización todavía lo admite.";
-    $("campo-ins-atleta").hidden = Boolean(x);
+    $("campo-ins-atleta").hidden = Boolean(previo);
     const libres = estado.atletas.filter((a) => !(c.atletas_competiciones || []).some((y) => y.dni_atleta === a.dni_atleta));
-    $("ins-atleta").replaceChildren(...(x ? [new Option(nombreAtleta(x.dni_atleta), x.dni_atleta)] : libres.map((a) => new Option(a.nombre_apellidos + " · " + a.nombre_grupo, a.dni_atleta))));
+    $("ins-atleta").replaceChildren(...(previo ? [new Option(nombreAtleta(previo.dni_atleta), previo.dni_atleta)] : libres.map((a) => new Option(a.nombre_apellidos + " · " + a.nombre_grupo, a.dni_atleta))));
     $("ins-dorsal").value = x && x.dorsal != null ? x.dorsal : "";
-    $("ins-bus").checked = Boolean(x && x.bus_equipo === "si");
-    $("ins-alojamiento").checked = Boolean(x && x.alojamiento === "si");
+    $("ins-bus").checked = Boolean(previo && previo.bus_equipo === "si");
+    $("ins-alojamiento").checked = Boolean(previo && previo.alojamiento === "si");
     $("campo-ins-bus").hidden = !c.oferta_bus;
     $("campo-ins-alojamiento").hidden = !c.oferta_alojamiento;
     const falta = [c.oferta_bus ? null : "bus", c.oferta_alojamiento ? null : "alojamiento"].filter(Boolean);
@@ -500,27 +525,19 @@
     $("ins-sin-oferta").textContent = "Esta competición no tiene " + falta.join(" ni ") + ".";
     pintarCasillasPruebas();
     $("dialogo-inscripcion").showModal();
-    if (x) $("titulo-inscripcion").tabIndex = -1;
-    $(x ? "titulo-inscripcion" : "ins-atleta").focus();
-  }
-
-  function casilla(id, valor, texto, marcada) {
-    const div = el("div", null, "casilla"), input = el("input"), label = el("label", texto);
-    input.type = "checkbox"; input.id = id; input.value = valor; input.checked = marcada; label.htmlFor = id;
-    div.append(input, label);
-    return div;
+    $("guardar-inscripcion").textContent = s ? "Aceptar e inscribir" : "Guardar";
+    if (previo) $("titulo-inscripcion").tabIndex = -1;
+    $(previo ? "titulo-inscripcion" : "ins-atleta").focus();
   }
 
   function pintarCasillasPruebas() {
     const c = actual(), dni = $("ins-atleta").value, a = elAtleta(dni), pruebas = pruebasDe(c);
     const suyas = inscripcionesDe(c).filter((i) => i.dni_atleta === dni);
     $("ayuda-ins-pruebas").textContent = !pruebas.length ? "Esta competición aún no tiene pruebas: puedes inscribirlo ya y elegirlas después."
-      : estado.editando ? "" : "Salen marcadas las de su categoría. Elige una o varias.";
-    $("casillas-pruebas").replaceChildren(...pruebas.map((p, n) => {
-      const ya = suyas.find((i) => i.prueba === p);
-      return casilla("ins-prueba-" + n, p.id_prueba_competicion, [p.nombre_prueba_competicion, hora(p) ? hora(p) + " h" : null, ya && ya.resultado].filter(Boolean).join(" · "),
-        estado.editando ? Boolean(ya) : esDeSuCategoria(a, p));
-    }));
+      : estado.solicitud ? "Salen marcadas las que ha pedido." : estado.editando ? "" : "Salen marcadas las de su categoría. Elige una o varias.";
+    $("casillas-pruebas").replaceChildren(...casillasPruebas(c, "ins-prueba", estado.editando ? suyas.map((i) => i.prueba.id_prueba_competicion)
+      : estado.solicitud ? estado.solicitud.solicitudes_inscripcion_pruebas.map((x) => x.id_prueba_competicion) : null, a,
+      (p) => (suyas.find((i) => i.prueba === p) || {}).resultado));
     avisarResultado();
   }
 
@@ -545,7 +562,7 @@
       p_dni_atleta: dni, p_id_competicion: c.id_competicion, p_pruebas: pruebas,
       p_datos: { dorsal: dorsal ? Number(dorsal) : null, bus_equipo: !c.oferta_bus ? "no ofertado" : $("ins-bus").checked ? "si" : "no",
                  alojamiento: !c.oferta_alojamiento ? "no ofertado" : $("ins-alojamiento").checked ? "si" : "no" },
-    }), () => terminar("dialogo-inscripcion", previa ? "Inscripción actualizada." : nombreAtleta(dni) + ": inscripción guardada.", "#apartado [data-anadir]"));
+    }), () => terminar("dialogo-inscripcion", previa ? "Inscripción actualizada." : nombreAtleta(dni) + (estado.solicitud ? ": solicitud aceptada e inscripción guardada." : ": inscripción guardada."), "#apartado [data-anadir]"));
   }
 
   // ---- Clasificación por equipos ----

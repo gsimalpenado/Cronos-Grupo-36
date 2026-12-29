@@ -47,7 +47,7 @@
       <div id="dias" class="dias"></div>
     </section>
 
-    <!-- Sus competiciones y las próximas de su entrenador (solo lectura) -->
+    <!-- Sus competiciones y las próximas de su entrenador : puede inscribirse él mismo dentro de plazo -->
     <h2 class="titulo-seccion">Tus competiciones</h2>
     <div id="mis-competiciones"><p class="muted">Cargando…</p></div>
 
@@ -65,6 +65,35 @@
     </div>
   </main>
 
+  <!-- ============ INSCRIBIRME (js/inscribirme.js) ============ -->
+  <dialog id="dialogo-inscribirme" class="dialogo" aria-labelledby="titulo-inscribirme">
+    <form id="form-inscribirme" class="formulario" novalidate>
+      <h2 id="titulo-inscribirme" class="sin-margen" tabindex="-1"></h2>
+      <p id="yo-competicion" class="sin-margen"></p>
+      <p id="yo-fuera-de-plazo" class="aviso info" hidden>El plazo ha terminado. Tu entrenador recibirá la solicitud y decidirá si todavía puede inscribirte.</p>
+      <fieldset class="atletas-semana" aria-describedby="err-yo-pruebas">
+        <legend>Pruebas</legend>
+        <p id="yo-ayuda-pruebas" class="ayuda"></p>
+        <div id="yo-casillas" class="casillas-atletas"></div>
+        <p id="err-yo-pruebas" class="error-campo" aria-live="polite"></p>
+      </fieldset>
+      <div class="casillas-atletas">
+        <div class="casilla" id="yo-campo-bus"><input type="checkbox" id="yo-bus"><label for="yo-bus">Voy en el bus del equipo</label></div>
+        <div class="casilla" id="yo-campo-alojamiento"><input type="checkbox" id="yo-alojamiento"><label for="yo-alojamiento">Necesito alojamiento</label></div>
+      </div>
+      <div class="campo" id="yo-campo-mensaje">
+        <label for="yo-mensaje">Mensaje para tu entrenador (opcional)</label>
+        <textarea id="yo-mensaje" maxlength="500" rows="3" placeholder="Por qué te inscribes tarde, dudas…"></textarea>
+      </div>
+      <p id="yo-sin-oferta" class="ayuda" hidden></p>
+      <p id="inscribirme-error" class="aviso error" role="alert" hidden></p>
+      <div class="botones">
+        <button type="submit" id="guardar-inscribirme" class="boton">Inscribirme</button>
+        <button type="button" id="cancelar-inscribirme" class="boton secundario">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="js/comun.js"></script>
@@ -72,6 +101,7 @@
   <script src="js/calendario.js"></script>
   <script src="js/valores-tests.js"></script>
   <script src="js/ver-competiciones.js"></script>
+  <script src="js/inscribirme.js"></script>
   <script src="js/semana-atleta.js"></script>
   <script>
     // Panel del atleta: calendario de la semana con todas sus sesiones.
@@ -89,7 +119,7 @@
       // Tu grupo y quién lo entrena: atletas → grupos_entrenamiento → entrenadores
       // (las claves ajenas permiten traerlo todo en una sola consulta)
       const ficha = await db.from("atletas")
-        .select("nombre_grupo, grupos_entrenamiento(dni_entrenador, entrenadores(nombre_apellidos))")
+        .select("nombre_grupo, categoria_deportiva, sexo, grupos_entrenamiento(dni_entrenador, entrenadores(nombre_apellidos))")
         .eq("dni_atleta", cuenta.perfil.dni).maybeSingle();
       if (ficha.error) {
         $("grupo-nombre").textContent = "No se ha podido cargar";
@@ -105,6 +135,7 @@
       // Sus competiciones (js/ver-competiciones.js) y las próximas de SU entrenador
       window.Cronos.comp.deAtleta($("mis-competiciones"), {
         dni: cuenta.perfil.dni, entrenador: ficha.data ? valor(ficha.data.grupos_entrenamiento, "dni_entrenador") : null,
+        atleta: ficha.data || null,
         vacio: "Todavía no participas en ninguna competición.",
       });
 

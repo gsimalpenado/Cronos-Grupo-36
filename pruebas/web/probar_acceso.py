@@ -879,8 +879,47 @@ with sync_playwright() as p:
     pg, errs = nueva(b, sesion={"user": {"id": "u-atleta", "email": "atleta@x.es"}}); pg.goto(BASE + "atleta.html"); pg.wait_for_selector("#mis-competiciones li"); t = txt(pg, "#mis-competiciones")
     ok("Q30 el atleta ve las suyas, las otras de su entrenador y las pasadas", t.index("Próximas") < t.index("Gallego de pista") < t.index("Otras de tu entrenador") < t.index("Trofeo de Vigo") < t.index("Pasadas") < t.index("Cross de Atapuerca") and t.count("Cross de Atapuerca") == 1, t)
     ok("Q31 con su dorsal, su resultado, el equipo y el plazo", "Dorsal 45" in t and "14:32 · 3.º" in t and "Puntúa en equipo: Gallego <b>por equipos</b> · 1.º" in t and "Plazo cerrado el" in t and "Con bus" in t, t)
-    pg.click("#mis-competiciones summary"); ok("Q32 puede ver el programa, no cambia nada y no desborda", "17:20 h · 800 m Sénior M" in txt(pg, ".programa") and pg.locator("#mis-competiciones button, #mis-competiciones input").count() == 0 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth") and not errs, str(errs))
+    pg.click("#mis-competiciones summary"); ok("Q32 puede ver el programa, con el plazo cerrado solo puede solicitar plaza, y no desborda", "17:20 h · 800 m Sénior M" in txt(pg, ".programa") and pg.locator("#mis-competiciones button").all_inner_texts() == ["Solicitar plaza"] and pg.evaluate("document.documentElement.scrollWidth <= innerWidth") and not errs, str(errs))
     pg, errs = nueva(b, sesion={"user": {"id": "u-nuevo", "email": "nuevo@x.es"}}); pg.goto(BASE + "competiciones.html"); pg.wait_for_function("document.getElementById('cuantas').textContent"); ok("Q33 un entrenador nuevo ve cómo empezar", "Pulsa «Nueva competición»" in txt(pg, "#cuantas") and not errs, str(errs))
+
+    # INSCRIBIRSE UNO MISMO (atleta.html, migración 016)
+    pg, errs = nueva(b, sesion={"user": {"id": "u-atleta", "email": "atleta@x.es"}}); pg.add_init_script("window.__plazoAbierto = true"); M = "#mis-competiciones li:has-text('Trofeo de Vigo') "
+    pg.goto(BASE + "atleta.html"); pg.wait_for_selector("#mis-competiciones li"); pg.click(M + ">> text=Inscribirme")
+    ok("Y1 el último día del plazo se puede inscribir, con las pruebas de su categoría marcadas", pg.locator("#yo-casillas input").evaluate_all("x => x.map(i => i.checked)") == [False, True] and "Trofeo de Vigo 2099" in txt(pg, "#yo-competicion"))
+    sin = pg.evaluate("""[...document.querySelectorAll('dialog[open] input')].filter(e => e.offsetParent && !e.labels?.length).map(e => e.id)"""); bajos = pg.evaluate("""[...document.querySelectorAll('#mis-competiciones button, dialog[open] button')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.textContent)""")
+    ok("Y2 solo pregunta por lo que se oferta, y es cómodo en el móvil", pg.is_visible("#yo-bus") and not pg.is_visible("#yo-alojamiento") and "no tiene alojamiento" in txt(pg, "#yo-sin-oferta") and not sin and not bajos, str(sin) + str(bajos))
+    pg.uncheck("#yo-casillas input >> nth=1"); pg.click("#guardar-inscribirme"); e = txt(pg, "#err-yo-pruebas"); pg.check("#yo-casillas input >> nth=1"); pg.check("#yo-bus")
+    ok("Y3 hay que elegir al menos una prueba", "al menos una prueba" in e and not txt(pg, "#err-yo-pruebas") and not llamadas(pg, "rpc:inscribirme"))
+    pg.evaluate("window.__falloInscribirme = { message: 'CRONOS_PLAZO_CERRADO' }"); pg.click("#guardar-inscribirme"); pg.wait_for_selector("#inscribirme-error:not([hidden])"); e = txt(pg, "#inscribirme-error"); pg.evaluate("window.__falloInscribirme = null")
+    ok("Y4 si el plazo se cierra mientras tanto, lo explica", "ya está cerrado" in e and pg.is_enabled("#guardar-inscribirme"), e)
+    pg.click("#guardar-inscribirme"); pg.wait_for_selector("#mis-competiciones > .aviso.ok"); t = txt(pg, M)
+    ok("Y5 se inscribe, se le confirma y pasa a sus próximas", llamadas(pg, "rpc:inscribirme")[-1] == {"p_id_competicion": "c3", "p_pruebas": ["p4"], "p_bus": True, "p_alojamiento": False} and "Te has inscrito" in txt(pg, "#mis-competiciones > .aviso")
+       and "Bus: sí" in t and "1500 m Sub-18 F · 18:10 h" in t and "Otras de tu entrenador" not in txt(pg, "#mis-competiciones") and pg.evaluate("document.activeElement.className") == "aviso ok", t)
+    pg.click(M + ">> text=Cambiar"); antes = pg.locator("#yo-casillas input").evaluate_all("x => x.map(i => i.checked)"), pg.is_checked("#yo-bus"); pg.check("#yo-casillas input >> nth=0"); pg.uncheck("#yo-bus"); pg.click("#guardar-inscribirme"); pg.wait_for_selector("#mis-competiciones > .aviso:has-text('cambiado')")
+    ok("Y6 cambiarla trae lo que tenía", antes == ([False, True], True) and "800 m Sénior M" in txt(pg, M) and "Bus: no" in txt(pg, M), str(antes))
+    pg.click(M + ">> text=Anular inscripción"); uno = len(llamadas(pg, "rpc:anular_mi_inscripcion")); pg.click(M + ">> text=Pulsa otra vez"); pg.wait_for_selector("#mis-competiciones > .aviso:has-text('anulado')")
+    ok("Y7 anular pide dos pulsaciones y la devuelve a las otras", uno == 0 and "Otras de tu entrenador" in txt(pg, "#mis-competiciones") and pg.is_visible(M + ">> text=Inscribirme") and pg.locator("#mis-competiciones > .aviso").count() == 1 and not errs, str(errs))
+    ok("Y8 las que ya no son de su entrenador, o han pasado, no se tocan", pg.locator("#mis-competiciones button").count() == 1 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+    # PEDIR PLAZA FUERA DE PLAZO (migración 017): el atleta
+    pg, errs = nueva(b, sesion={"user": {"id": "u-atleta", "email": "atleta@x.es"}}); pg.add_init_script("window.__rechazada = true"); M = "#mis-competiciones li:has-text('Trofeo de Vigo') "
+    pg.goto(BASE + "atleta.html"); pg.wait_for_selector("#mis-competiciones li"); t = txt(pg, M); pg.click(M + ">> text=Solicitar plaza")
+    ok("Y9 con el plazo cerrado puede pedir plaza, también tras un rechazo", "no ha podido aceptar tu última solicitud" in t and "El plazo ha terminado" in txt(pg, "#yo-fuera-de-plazo") and txt(pg, "#guardar-inscribirme") == "Enviar solicitud", t)
+    pg.fill("#yo-mensaje", " Llego tarde "); pg.check("#yo-bus"); pg.click("#guardar-inscribirme"); pg.wait_for_selector("#mis-competiciones > .aviso.ok"); t = txt(pg, M)
+    ok("Y10 envía la solicitud con su mensaje y queda esperando", llamadas(pg, "rpc:solicitar_inscripcion") == [{"p_id_competicion": "c3", "p_pruebas": ["p4"], "p_bus": True, "p_alojamiento": False, "p_mensaje": "Llego tarde"}] and "esperando la respuesta" in t and "Solicitar plaza" not in t and not llamadas(pg, "rpc:inscribirme"), t)
+    pg.click(M + ">> text=Retirar solicitud"); pg.click(M + ">> text=Pulsa otra vez"); pg.wait_for_selector("#mis-competiciones > .aviso:has-text('retirado')"); ok("Y11 puede retirarla, con dos pulsaciones", llamadas(pg, "rpc:anular_mi_solicitud") == [{"p_id_solicitud": "sol-mia"}] and "Solicitar plaza" in txt(pg, M) and not errs, str(errs))
+
+    # PEDIR PLAZA FUERA DE PLAZO: responde el entrenador
+    pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}}); pg.add_init_script("window.__conSolicitud = true")
+    pg.goto(BASE + "competiciones.html"); pg.wait_for_selector("#lista-competiciones li"); t = txt(pg, "#lista-competiciones"); pg.click("#lista-competiciones a"); pg.wait_for_selector(".lista-solicitudes"); s_ = txt(pg, ".lista-solicitudes")
+    ok("Y12 la lista avisa y la competición se abre en la solicitud, sin interpretar HTML", "1 solicitud por responder" in t and "Hugo Corredor" in s_ and "«Se me pasó <b>el plazo</b>»" in s_ and "800 m Sénior M" in s_ and "Bus: sí" in s_, t + s_)
+    ok("Y13 móvil: botones de 44 px y sin desbordar", pg.evaluate("document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.lista-solicitudes button')].every(b => b.getBoundingClientRect().height >= 44)"))
+    pg.click(".lista-solicitudes >> text=Aceptar"); ok("Y14 aceptar abre la inscripción con lo que pidió", "Aceptar a Hugo" in txt(pg, "#titulo-inscripcion") and pg.is_checked("#ins-bus") and pg.locator("#casillas-pruebas input").evaluate_all("x => x.map(i => i.checked)") == [True, False] and txt(pg, "#guardar-inscripcion") == "Aceptar e inscribir")
+    pg.fill("#ins-dorsal", "9"); pg.click("#guardar-inscripcion"); pg.wait_for_selector("#aviso-ok:has-text('aceptada')")
+    ok("Y15 al inscribirlo deja de estar pendiente", llamadas(pg, "rpc:guardar_inscripcion") == [{"p_dni_atleta": "77777777B", "p_id_competicion": "c3", "p_pruebas": ["p3"], "p_datos": {"dorsal": 9, "bus_equipo": "si", "alojamiento": "no ofertado"}}] and pg.locator(".lista-solicitudes").count() == 0 and "Dorsal 9" in txt(pg, "#apartado"))
+    pg.click("text=Inscribir atleta"); ok("Y16 después, una inscripción normal no arrastra la solicitud", txt(pg, "#guardar-inscripcion") == "Guardar" and txt(pg, "#titulo-inscripcion") == "Inscribir atleta" and not pg.is_checked("#ins-bus"))
+    pg.goto(BASE + "tests.html"); pg.goto(BASE + "competiciones.html#c3"); pg.wait_for_selector(".lista-solicitudes"); pg.click(".lista-solicitudes >> text=Rechazar"); uno = len(llamadas(pg, "update:solicitudes_inscripcion")); pg.click(".lista-solicitudes >> text=Pulsa otra vez"); pg.wait_for_selector("#aviso-ok:has-text('rechazada')")
+    ok("Y17 rechazar pide dos pulsaciones y no lo inscribe", uno == 0 and llamadas(pg, "update:solicitudes_inscripcion") == [{"estado": "rechazada"}] and pg.locator(".lista-solicitudes").count() == 0 and not llamadas(pg, "rpc:guardar_inscripcion") and not errs, str(errs))
 
     # ACCESIBILIDAD
     for pagina in ["index.html", "index.html?codigo=ATL123"]:

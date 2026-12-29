@@ -353,6 +353,11 @@ dialog#dialogo-sesion::backdrop, .dialogo::backdrop { background: rgba(22, 19, 3
 .titulo-competiciones { font-size: 1.05rem; margin: 1.25rem 0 .5rem; }
 #mis-competiciones .titulo-competiciones:first-child { margin-top: 0; }
 .titulo-competiciones + .muted { margin-bottom: .75rem; }
+.acciones-competicion { margin-top: .75rem; }
+.aviso-plazo { margin-top: .6rem; }
+#mis-competiciones > .aviso { margin-bottom: 1rem; }
+.lista-solicitudes { margin-bottom: 1.25rem; }
+.lista-solicitudes > li { border-color: var(--marca); }
 .programa { margin: 0; padding-left: 1.2rem; }
 #apartado > [data-anadir] { margin-bottom: 1rem; }
 .aviso-vacio { margin-top: .5rem; }
