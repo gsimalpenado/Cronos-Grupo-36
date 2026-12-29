@@ -9,7 +9,7 @@
 // solo para enseñar el resultado mientras el entrenador escribe.
 // =====================================================================
 (function () {
-  const { el } = window.Cronos;
+  const { el, hoyTexto, fechaLarga } = window.Cronos;
   const { aFecha, valor, ejerciciosDe } = window.Cronos.cal;
 
   // VAM = velocidad del último nivel + (segundos / 60) · 0,5      17 km/h y 45 s → 17.38
@@ -136,11 +136,38 @@
     return data;
   }
 
+  // ---------- Tests programados (migración 018) ----------
+
+  const CAMPOS_PROGRAMADO = "id_convocatoria, tipo, fecha, convocatorias_ejercicio(id_ejercicio, ejercicios(nombre_ejercicio))";
+  const nombreProgramado = (c) => (c.tipo === "VAM" ? "Test VAM" : "Test 1RM · " + nombreEjercicio({ ejercicios: valor(c.convocatorias_ejercicio, "ejercicios") }));
+
+  // Los tests a los que está convocado UN atleta, con el más próximo primero.
+  //   pasados: true → también los que se han quedado sin apuntar (ficha del entrenador)
+  async function programadosDe(caja, dni, { pasados = false, vacio }) {
+    const { data, error } = await window.Cronos.db.from("atletas_convocatorias").select("convocatorias_test(" + CAMPOS_PROGRAMADO + ")").eq("dni_atleta", dni);
+    if (error) return caja.replaceChildren(el("p", "No se han podido cargar los tests programados: " + error.message, "aviso error"));
+    const hoy = hoyTexto();
+    const suyos = data.map((x) => x.convocatorias_test).filter((c) => c && (pasados || c.fecha >= hoy)).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    if (!suyos.length) return caja.replaceChildren(el("p", vacio, "muted sin-margen"));
+    const ul = el("ul", null, "lista");
+    for (const c of suyos) {
+      const li = el("li"), titulo = el("div", null, "fila-titulo");
+      titulo.append(el("strong", nombreProgramado(c)));
+      if (c.fecha <= hoy) titulo.append(el("span", c.fecha === hoy ? "Hoy" : "Pendiente de apuntar", "chip " + (c.fecha === hoy ? "chip-hoy" : "chip-aviso")));
+      li.append(titulo, el("p", fechaLarga(c.fecha), "sin-margen"));
+      if (!pasados) li.append(el("p", c.tipo === "VAM"
+        ? "Test de Brue: niveles de 1 minuto que suben 0,5 km/h. Cuenta el último nivel completo y los segundos que aguantes del siguiente."
+        : "Busca una carga que puedas mover 3 o 4 repeticiones. Tu 1RM se calcula con ella.", "muted sin-margen"));
+      ul.append(li);
+    }
+    caja.replaceChildren(ul);
+  }
+
   // Los dos tests de un atleta → sus valores para calcular objetivos (null si algo ha fallado)
   async function valoresDeTarjetas(tarjetas) {
     const [vam, rm] = await Promise.all(tarjetas);
     return vam && rm ? valoresDe(vam, rm) : null;
   }
 
-  window.Cronos.tests = { calcularVam, calcular1rm, leerNumero, conComa, fechaCorta, ordenar, actuales, nombreEjercicio, filaTest, valoresDe, tiempo, objetivo, tarjetaTests, valoresDeTarjetas, TIPOS };
+  window.Cronos.tests = { calcularVam, calcular1rm, leerNumero, conComa, fechaCorta, ordenar, actuales, nombreEjercicio, filaTest, valoresDe, tiempo, objetivo, tarjetaTests, valoresDeTarjetas, programadosDe, nombreProgramado, CAMPOS_PROGRAMADO, TIPOS };
 })();

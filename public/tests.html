@@ -31,6 +31,15 @@
     </section>
 
     <div id="zona-tests" hidden>
+      <!-- 0. Tests programados: a quién se ha convocado y para cuándo -->
+      <section class="tarjeta" aria-labelledby="titulo-programados">
+        <div class="fila-titulo">
+          <h2 id="titulo-programados" tabindex="-1">Tests programados</h2>
+          <button type="button" id="programar-test" class="boton pequeno">Programar test</button>
+        </div>
+        <ul id="lista-programados" class="lista lista-programados"><li class="muted">Cargando…</li></ul>
+      </section>
+
       <!-- 1. Qué test y qué grupo -->
       <div id="elegir-tipo" class="pestanas-grupos" role="group" aria-label="Tipo de test"></div>
       <div id="elegir-grupo" class="pestanas-grupos" role="group" aria-label="Grupo"></div>
@@ -39,7 +48,11 @@
       <div class="columnas-tests">
         <!-- 2. Apuntar resultados -->
         <section id="registrar" class="tarjeta" aria-labelledby="titulo-registrar">
-          <h2 id="titulo-registrar">Apuntar resultados</h2>
+          <h2 id="titulo-registrar" tabindex="-1">Apuntar resultados</h2>
+          <div id="apuntando" class="aviso info" hidden>
+            <p id="apuntando-texto" class="sin-margen"></p>
+            <button type="button" id="dejar-programado" class="enlace-boton">Volver a todo el grupo</button>
+          </div>
           <p id="explicacion" class="muted"></p>
           <form id="form-tests" novalidate>
             <div class="campo">
@@ -84,12 +97,49 @@
     </div>
   </main>
 
+  <!-- ============ PROGRAMAR UN TEST (js/programar-tests.js) ============ -->
+  <dialog id="dialogo-programar" class="dialogo" aria-labelledby="titulo-programar">
+    <form id="form-programar" class="formulario" novalidate>
+      <h2 id="titulo-programar" class="sin-margen"></h2>
+      <div class="rejilla-2">
+        <div class="campo">
+          <label for="pro-tipo">Test</label>
+          <select id="pro-tipo">
+            <option value="VAM">VAM (test de Brue)</option>
+            <option value="1RM">1RM</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="pro-fecha">Fecha</label>
+          <input type="date" id="pro-fecha" required aria-describedby="err-pro-fecha">
+          <p id="err-pro-fecha" class="error-campo" aria-live="polite"></p>
+        </div>
+      </div>
+      <div id="campo-pro-ejercicio" class="campo" hidden>
+        <label for="pro-ejercicio">Ejercicio</label>
+        <select id="pro-ejercicio" aria-describedby="err-pro-ejercicio"></select>
+        <p id="err-pro-ejercicio" class="error-campo" aria-live="polite"></p>
+      </div>
+      <fieldset class="atletas-semana" aria-describedby="err-pro-atletas">
+        <legend>Atletas convocados</legend>
+        <div id="pro-atletas"></div>
+        <p id="err-pro-atletas" class="error-campo" aria-live="polite"></p>
+      </fieldset>
+      <p id="programar-error" class="aviso error" role="alert" hidden></p>
+      <div class="botones">
+        <button type="submit" id="guardar-programar" class="boton">Programar test</button>
+        <button type="button" id="cancelar-programar" class="boton secundario">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="js/comun.js"></script>
   <script src="js/panel.js"></script>
   <script src="js/calendario.js"></script>
   <script src="js/valores-tests.js"></script>
+  <script src="js/programar-tests.js"></script>
   <script src="js/tests.js"></script>
 </body>
 </html>

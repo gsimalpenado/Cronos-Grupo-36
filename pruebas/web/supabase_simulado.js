@@ -101,6 +101,11 @@
   // Con window.__conCircuito, la sesión lleva un circuito: bloques 1 y 2 iguales y el 3 distinto (desordenado a propósito)
   if (window.__conCircuito) DATOS.sesiones[0].sesiones_circuitos = [{ circuitos: { id_circuito: "c-1", nombre_circuito: "Fuerza <b>general</b>", numero_bloques: 3, descanso_entre_bloques: "00:02:00",
     circuitos_tareas: [{ id_tarea: "t1", bloque: 1, orden: 2 }, { id_tarea: "t2", bloque: 3, orden: 1 }, { id_tarea: "t2", bloque: 1, orden: 1 }, { id_tarea: "t2", bloque: 2, orden: 1 }, { id_tarea: "t1", bloque: 2, orden: 2 }] } }];
+  // Tests programados: uno de VAM dentro de 3 días y uno de 1RM que se ha quedado sin apuntar
+  DATOS.convocatorias_test = [
+    { id_convocatoria: "k-rm", dni_entrenador: "22222222J", tipo: "1RM", fecha: dia(-1), convocatorias_ejercicio: { id_ejercicio: "e-sentadilla", ejercicios: { nombre_ejercicio: "sentadilla" } }, atletas_convocatorias: [{ dni_atleta: "11111111H" }] },
+    { id_convocatoria: "k-vam", dni_entrenador: "22222222J", tipo: "VAM", fecha: dia(3), convocatorias_ejercicio: null, atletas_convocatorias: [{ dni_atleta: "11111111H" }, { dni_atleta: "77777777B" }] },
+  ];
   const GRUPO_DE = (dni) => (DATOS.atletas.find((a) => a.dni_atleta === dni) || {}).nombre_grupo;
   window.__llamadas = [];
   const anotar = (q, a) => window.__llamadas.push({ q, a: JSON.parse(JSON.stringify(a ?? null)) });
@@ -129,16 +134,18 @@
       }
       if (tabla === "ejercicios" && !(c && c.vacio)) return { data: DATOS.ejercicios.map((e) => ({ ...e })), error: null };
       if (modo === "insert" && tabla === "semanas" && window.__semanaRepetida) return { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } };
+      if (tabla === "convocatorias_test" && !(c && c.vacio)) {
+        if (modo === "delete") {
+          const una = DATOS[tabla].filter((x) => x.id_convocatoria === filtros.id_convocatoria);
+          DATOS[tabla] = DATOS[tabla].filter((x) => !una.includes(x));
+          return { data: una, error: null };
+        }
+        return { data: [...DATOS[tabla]].sort((a, b) => a.fecha.localeCompare(b.fecha)), error: null };
+      }
+      if (tabla === "atletas_convocatorias") return { data: DATOS.convocatorias_test.filter((x) => x.atletas_convocatorias.some((a) => a.dni_atleta === filtros.dni_atleta)).map((x) => ({ convocatorias_test: x })), error: null };
       if (tabla === "tests_vam" || tabla === "tests_1rm") {
         const clave = tabla === "tests_vam" ? "id_test_vam" : "id_test_1rm";
         if (window.__falloTests) return { data: null, error: { code: "42501", message: "new row violates row-level security policy" } };
-        if (modo === "insert") {      // la base de datos calcula la VAM y el 1RM
-          for (const f of filas) DATOS[tabla].push({ ...f, [clave]: 100 + DATOS[tabla].length,
-            vam: Math.round((f.velocidad_ultimo_nivel + f.segundos_aguantados / 120) * 100) / 100,
-            valor_1rm: Math.round((0.033 * f.repeticiones * f.carga_kg + f.carga_kg) * 100) / 100,
-            ejercicios: { nombre_ejercicio: (DATOS.ejercicios.find((e) => e.id_ejercicio === f.id_ejercicio) || { nombre_ejercicio: "nuevo" }).nombre_ejercicio } });
-          return { data: null, error: null };
-        }
         const elegidos = DATOS[tabla].filter((t) => Object.entries(filtros).every(([k, v]) => (k === "atletas.nombre_grupo" ? GRUPO_DE(t.dni_atleta) : t[k]) === v));
         if (modo === "delete") DATOS[tabla] = DATOS[tabla].filter((t) => !elegidos.includes(t));
         return { data: elegidos, error: null };
@@ -247,6 +254,25 @@
             pruebas_competicion: { id_competicion: c.id_competicion, ...c.pruebas_competicion.find((p) => p.id_prueba_competicion === id) } });
         }
         return { data: null, error: null };
+      }
+      if (f === "guardar_tests") {      // las de verdad se prueban en supabase/pruebas/018_pruebas.sql
+        if (window.__falloTests) return { data: null, error: { code: "42501", message: "new row violates row-level security policy" } };
+        const tabla = args.p_tipo === "VAM" ? "tests_vam" : "tests_1rm", clave = tabla === "tests_vam" ? "id_test_vam" : "id_test_1rm";
+        for (const t of args.p_tests) DATOS[tabla].push({ ...t, [clave]: 100 + DATOS[tabla].length,      // la base de datos calcula la VAM y el 1RM
+          vam: Math.round((t.velocidad_ultimo_nivel + t.segundos_aguantados / 120) * 100) / 100,
+          valor_1rm: Math.round((0.033 * t.repeticiones * t.carga_kg + t.carga_kg) * 100) / 100,
+          ejercicios: { nombre_ejercicio: (DATOS.ejercicios.find((e) => e.id_ejercicio === t.id_ejercicio) || { nombre_ejercicio: "nuevo" }).nombre_ejercicio } });
+        const hechos = args.p_tests.map((t) => t.dni_atleta);
+        for (const k of DATOS.convocatorias_test) if (k.id_convocatoria === args.p_id_convocatoria) k.atletas_convocatorias = k.atletas_convocatorias.filter((x) => !hechos.includes(x.dni_atleta));
+        DATOS.convocatorias_test = DATOS.convocatorias_test.filter((k) => k.atletas_convocatorias.length);
+        return { data: null, error: null };
+      }
+      if (f === "guardar_convocatoria") {
+        if (window.__falloConvocatoria) return { data: null, error: window.__falloConvocatoria };
+        let k = DATOS.convocatorias_test.find((x) => x.id_convocatoria === args.p_id_convocatoria);
+        if (!k) DATOS.convocatorias_test.push(k = { id_convocatoria: "k-nueva", tipo: args.p_tipo, convocatorias_ejercicio: args.p_id_ejercicio ? { id_ejercicio: args.p_id_ejercicio, ejercicios: DATOS.ejercicios.find((e) => e.id_ejercicio === args.p_id_ejercicio) } : null });
+        Object.assign(k, { fecha: args.p_fecha, atletas_convocatorias: args.p_atletas.map((dni_atleta) => ({ dni_atleta })) });
+        return { data: k.id_convocatoria, error: null };
       }
       if (f === "crear_sesion") return { data: "s-nueva", error: null };
       if (f === "editar_sesion") {
