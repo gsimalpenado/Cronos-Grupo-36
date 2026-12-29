@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16131f">
+  <title>CRONOS · Competiciones</title>
+  <link rel="stylesheet" href="css/marca.css">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <a class="marca" href="entrenador.html" data-marca aria-label="Inicio"></a>
+    <nav class="cabecera-acciones" aria-label="Cuenta">
+      <span id="usuario-nombre"></span>
+      <a id="cambiar-panel" class="boton claro pequeno" hidden></a>
+      <button type="button" id="boton-salir" class="boton claro pequeno">Salir</button>
+    </nav>
+  </header>
+
+  <main id="contenido" class="ancho" hidden>
+    <p id="aviso-general" class="aviso error" role="alert" hidden></p>
+    <p id="aviso-ok" class="aviso ok" role="status" hidden></p>
+    <p id="solo-entrenadores" class="aviso info" hidden>Las competiciones son de cada entrenador. Para crear las tuyas necesitas una cuenta de entrenador.</p>
+
+    <!-- ============ LISTA: próximas y pasadas ============ -->
+    <div id="vista-lista" hidden>
+      <p><a href="entrenador.html">← Volver al inicio</a></p>
+      <div class="fila-titulo">
+        <h1 id="titulo-lista" tabindex="-1">Competiciones</h1>
+        <button type="button" id="nueva-competicion" class="boton pequeno">Nueva competición</button>
+      </div>
+      <div id="elegir-cuando" class="pestanas-grupos" role="group" aria-label="Qué competiciones ver"></div>
+      <p id="cuantas" class="muted" aria-live="polite"></p>
+      <ul id="lista-competiciones" class="lista lista-competiciones"></ul>
+    </div>
+
+    <!-- ============ UNA COMPETICIÓN ============ -->
+    <div id="vista-detalle" hidden>
+      <p><a href="#" id="volver-lista">← Competiciones</a></p>
+      <div class="fila-titulo">
+        <h1 id="com-titulo" tabindex="-1"></h1>
+        <button type="button" id="editar-competicion" class="boton secundario pequeno">Editar</button>
+      </div>
+      <p id="com-cuando" class="sin-margen"></p>
+      <div id="com-chips"></div>
+      <div id="elegir-apartado" class="pestanas-grupos" role="group" aria-label="Apartados de la competición"></div>
+      <section id="apartado" aria-labelledby="com-titulo"></section>
+      <p class="borrar-competicion"><button type="button" id="borrar-competicion" class="boton secundario pequeno">Borrar competición</button>
+        <span class="muted">Se borran también sus pruebas, inscripciones, resultados y equipos.</span></p>
+    </div>
+  </main>
+
+  <!-- ============ CREAR O EDITAR UNA COMPETICIÓN ============ -->
+  <dialog id="dialogo-competicion" class="dialogo" aria-labelledby="titulo-competicion">
+    <form id="form-competicion" class="formulario" novalidate>
+      <h2 id="titulo-competicion" class="sin-margen"></h2>
+      <div class="campo">
+        <label for="com-nombre">Nombre</label>
+        <input type="text" id="com-nombre" maxlength="120" autocomplete="off" placeholder="Por ejemplo: Cross de Atapuerca" aria-describedby="err-com-nombre">
+        <p id="err-com-nombre" class="error-campo" aria-live="polite"></p>
+      </div>
+      <div class="rejilla-2">
+        <div class="campo">
+          <label for="com-temporada">Temporada</label>
+          <input type="text" id="com-temporada" maxlength="20" autocomplete="off" aria-describedby="err-com-temporada">
+          <p id="err-com-temporada" class="error-campo" aria-live="polite"></p>
+        </div>
+        <div class="campo">
+          <label for="com-tipo">Tipo</label>
+          <select id="com-tipo"></select>
+        </div>
+        <div class="campo">
+          <label for="com-inicio">Fecha de inicio</label>
+          <input type="date" id="com-inicio" aria-describedby="err-com-inicio">
+          <p id="err-com-inicio" class="error-campo" aria-live="polite"></p>
+        </div>
+        <div class="campo">
+          <label for="com-fin">Fecha de fin</label>
+          <input type="date" id="com-fin" aria-describedby="err-com-fin">
+          <p id="err-com-fin" class="error-campo" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="campo">
+        <label for="com-limite">Fecha límite de inscripción para atletas</label>
+        <input type="date" id="com-limite" aria-describedby="ayuda-com-limite err-com-limite">
+        <p id="ayuda-com-limite" class="ayuda">Tus atletas la ven. Tú puedes apuntarlos también después.</p>
+        <p id="err-com-limite" class="error-campo" aria-live="polite"></p>
+      </div>
+      <div class="campo">
+        <label for="com-lugar">Lugar</label>
+        <input type="text" id="com-lugar" maxlength="120" autocomplete="off" aria-describedby="err-com-lugar">
+        <p id="err-com-lugar" class="error-campo" aria-live="polite"></p>
+      </div>
+      <div class="casillas-atletas">
+        <div class="casilla"><input type="checkbox" id="com-bus"><label for="com-bus">Hay bus del equipo</label></div>
+        <div class="casilla"><input type="checkbox" id="com-alojamiento"><label for="com-alojamiento">Hay alojamiento</label></div>
+      </div>
+      <p id="aviso-oferta" class="aviso info" aria-live="polite" hidden></p>
+      <p id="competicion-error" class="aviso error" role="alert" hidden></p>
+      <div class="botones">
+        <button type="submit" id="guardar-competicion" class="boton">Guardar</button>
+        <button type="button" class="boton secundario" data-cancelar>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============ AÑADIR O EDITAR UNA PRUEBA ============ -->
+  <dialog id="dialogo-prueba" class="dialogo" aria-labelledby="titulo-prueba">
+    <form id="form-prueba" class="formulario" novalidate>
+      <h2 id="titulo-prueba" class="sin-margen"></h2>
+      <div class="campo">
+        <label for="pru-disciplina">Disciplina</label>
+        <input type="text" id="pru-disciplina" list="disciplinas" maxlength="60" autocomplete="off" placeholder="Por ejemplo: 1500 m, longitud, cross 8 km" aria-describedby="err-pru-disciplina">
+        <datalist id="disciplinas"></datalist>
+        <p id="err-pru-disciplina" class="error-campo" aria-live="polite"></p>
+      </div>
+      <div class="rejilla-2">
+        <div class="campo">
+          <label for="pru-categoria">Categoría</label>
+          <input type="text" id="pru-categoria" list="categorias-prueba" maxlength="40" autocomplete="off" placeholder="Por ejemplo: Sub-23 F" aria-describedby="err-pru-categoria">
+          <datalist id="categorias-prueba"></datalist>
+          <p id="err-pru-categoria" class="error-campo" aria-live="polite"></p>
+        </div>
+        <div class="campo">
+          <label for="pru-tipo">Tipo</label>
+          <select id="pru-tipo"></select>
+        </div>
+        <div class="campo">
+          <label for="pru-fase">Fase</label>
+          <select id="pru-fase"></select>
+        </div>
+        <div class="campo">
+          <label for="pru-hora">Hora (opcional)</label>
+          <input type="time" id="pru-hora">
+        </div>
+      </div>
+      <p id="prueba-error" class="aviso error" role="alert" hidden></p>
+      <div class="botones">
+        <button type="submit" id="guardar-prueba" class="boton">Guardar</button>
+        <button type="button" class="boton secundario" data-cancelar>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============ INSCRIBIR A UN ATLETA ============ -->
+  <dialog id="dialogo-inscripcion" class="dialogo" aria-labelledby="titulo-inscripcion">
+    <form id="form-inscripcion" class="formulario" novalidate>
+      <h2 id="titulo-inscripcion" class="sin-margen"></h2>
+      <p id="fuera-de-plazo" class="aviso info" hidden></p>
+      <div class="campo" id="campo-ins-atleta">
+        <label for="ins-atleta">Atleta</label>
+        <select id="ins-atleta"></select>
+      </div>
+      <fieldset class="atletas-semana" id="ins-pruebas" aria-describedby="err-ins-pruebas">
+        <legend>Pruebas</legend>
+        <p id="ayuda-ins-pruebas" class="ayuda"></p>
+        <div id="casillas-pruebas" class="casillas-atletas"></div>
+        <p id="err-ins-pruebas" class="error-campo" aria-live="polite"></p>
+      </fieldset>
+      <p id="aviso-resultado" class="aviso info" aria-live="polite" hidden></p>
+      <div class="campo">
+        <label for="ins-dorsal">Dorsal (opcional)</label>
+        <input type="text" inputmode="numeric" id="ins-dorsal" maxlength="6" autocomplete="off" placeholder="Sin asignar todavía" aria-describedby="err-ins-dorsal">
+        <p id="err-ins-dorsal" class="error-campo" aria-live="polite"></p>
+      </div>
+      <div class="casillas-atletas">
+        <div class="casilla" id="campo-ins-bus"><input type="checkbox" id="ins-bus"><label for="ins-bus">Va en el bus del equipo</label></div>
+        <div class="casilla" id="campo-ins-alojamiento"><input type="checkbox" id="ins-alojamiento"><label for="ins-alojamiento">Usa el alojamiento</label></div>
+      </div>
+      <p id="ins-sin-oferta" class="ayuda" hidden></p>
+      <p id="inscripcion-error" class="aviso error" role="alert" hidden></p>
+      <div class="botones">
+        <button type="submit" id="guardar-inscripcion" class="boton">Guardar</button>
+        <button type="button" class="boton secundario" data-cancelar>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============ CLASIFICACIÓN POR EQUIPOS ============ -->
+  <dialog id="dialogo-equipo" class="dialogo" aria-labelledby="titulo-equipo">
+    <form id="form-equipo" class="formulario" novalidate>
+      <h2 id="titulo-equipo" class="sin-margen"></h2>
+      <div class="campo">
+        <label for="equ-nombre">Nombre de la clasificación</label>
+        <input type="text" id="equ-nombre" maxlength="120" autocomplete="off" placeholder="Por ejemplo: Campeonato gallego por equipos" aria-describedby="err-equ-nombre">
+        <p id="err-equ-nombre" class="error-campo" aria-live="polite"></p>
+      </div>
+      <div class="rejilla-2">
+        <div class="campo">
+          <label for="equ-categoria">Categoría</label>
+          <input type="text" id="equ-categoria" list="categorias-prueba" maxlength="40" autocomplete="off" aria-describedby="err-equ-categoria">
+          <p id="err-equ-categoria" class="error-campo" aria-live="polite"></p>
+        </div>
+        <div class="campo">
+          <label for="equ-puesto">Puesto del equipo</label>
+          <input type="text" inputmode="numeric" id="equ-puesto" maxlength="4" autocomplete="off" aria-describedby="err-equ-puesto">
+          <p id="err-equ-puesto" class="error-campo" aria-live="polite"></p>
+        </div>
+      </div>
+      <fieldset class="atletas-semana" aria-describedby="err-equ-atletas">
+        <legend>Quién puntúa y con qué prueba</legend>
+        <p class="ayuda">Solo salen los atletas con resultado. Cada uno puntúa con una prueba.</p>
+        <div id="casillas-equipo" class="casillas-atletas"></div>
+        <p id="err-equ-atletas" class="error-campo" aria-live="polite"></p>
+      </fieldset>
+      <p id="equipo-error" class="aviso error" role="alert" hidden></p>
+      <div class="botones">
+        <button type="submit" id="guardar-equipo" class="boton">Guardar</button>
+        <button type="button" class="boton secundario" data-cancelar>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/panel.js"></script>
+  <script src="js/calendario.js"></script>
+  <script src="js/valores-tests.js"></script>
+  <script src="js/ver-competiciones.js"></script>
+  <script src="js/competiciones.js"></script>
+</body>
+</html>

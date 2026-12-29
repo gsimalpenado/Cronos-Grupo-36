@@ -45,6 +45,47 @@
       { dni_atleta: "11111111H", resultado: null, puesto: null, pruebas_competicion: { id_competicion: "c2", nombre_prueba_competicion: "800 m" } },
     ],
   });
+  // Competiciones del entrenador, con todo lo que cuelga de ellas (competiciones.html)
+  const dia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return txt(d); };
+  const prueba = (id, nombre, disciplina, categoria, hora_prueba, inscripciones = []) => ({ id_prueba_competicion: id, nombre_prueba_competicion: nombre, fase: "unica", hora_prueba,
+    pruebas: { id_prueba: "cat-" + id, disciplina, categoria, tipo: "AL" }, inscripciones_pruebas: inscripciones });
+  DATOS.competiciones = [
+    { id_competicion: "c1", nombre_competicion: "Cross de Atapuerca", temporada: "2026", fecha_inicio: "2026-01-10", fecha_fin: "2026-01-11", lugar: "Burgos", tipo: "XC", fecha_limite_inscripcion: "2026-01-02",
+      oferta_bus: true, oferta_alojamiento: false, atletas_competiciones: [{ dni_atleta: "11111111H", dorsal: 12, bus_equipo: "si", alojamiento: "no ofertado" }, { dni_atleta: "77777777B", dorsal: null, bus_equipo: "no", alojamiento: "no ofertado" }],
+      pruebas_competicion: [prueba("p1", "4000 m Sub-18 F", "4000 m", "Sub-18 F", "11:30:00", [{ dni_atleta: "11111111H", resultado: "14:32", puesto: 3 }, { dni_atleta: "77777777B", resultado: null, puesto: null }]),
+                            prueba("p2", "8000 m Sénior F", "8000 m", "Sénior F", null, [{ dni_atleta: "11111111H", resultado: "31:05", puesto: 9 }])],
+      clasificaciones_equipos: [{ id_clasificacion: "q1", nombre_clasificacion: "Gallego <b>por equipos</b>", categoria: "Sub-18 F", puesto: 1, puntuaciones_equipo: [{ dni_atleta: "11111111H", id_prueba_competicion: "p1" }] }] },
+    { id_competicion: "c3", nombre_competicion: "Trofeo de Vigo", temporada: "2099", fecha_inicio: dia(5), fecha_fin: dia(5), lugar: "Vigo", tipo: "AL", fecha_limite_inscripcion: dia(-1),
+      oferta_bus: true, oferta_alojamiento: false, atletas_competiciones: [],
+      pruebas_competicion: [prueba("p4", "1500 m Sub-18 F", "1500 m", "Sub-18 F", "18:10:00"), prueba("p3", "800 m Sénior M", "800 m", "Sénior M", "17:20:00")], clasificaciones_equipos: [] },
+  ];
+  DATOS.pruebas = DATOS.competiciones.flatMap((c) => c.pruebas_competicion.map((p) => ({ ...p.pruebas, nombre_prueba: [p.pruebas.disciplina, "AL", p.pruebas.categoria].join(" ") })));
+  DATOS.puntuaciones_equipo = [{ dni_atleta: "11111111H", clasificaciones_equipos: { id_competicion: "c1", nombre_clasificacion: "Gallego <b>por equipos</b>", puesto: 1 } }];
+  const comp = (id) => DATOS.competiciones.find((c) => c.id_competicion === id);
+  const quitarDe = (c, campo, sobra) => { const fuera = c[campo].filter(sobra); c[campo] = c[campo].filter((x) => !fuera.includes(x)); return fuera; };
+  let serie = 0;
+  // Guardar y borrar en las tablas de competiciones. Devuelve undefined si no es cosa suya.
+  function escribirCompeticion(tabla, modo, filas, filtros) {
+    const TABLAS = ["competiciones", "pruebas", "pruebas_competicion", "atletas_competiciones", "clasificaciones_equipos", "inscripciones_pruebas"];
+    if (modo === "select" || !TABLAS.includes(tabla)) return undefined;
+    if (window.__falloCompeticion) return { data: null, error: window.__falloCompeticion };
+    const todas = DATOS.competiciones, id = tabla === "competiciones" ? filtros.id_competicion : null;
+    if (tabla === "competiciones" && modo === "insert") todas.push({ id_competicion: "c-nueva", atletas_competiciones: [], pruebas_competicion: [], clasificaciones_equipos: [], ...filas });
+    if (tabla === "competiciones" && modo === "insert") return { data: [{ id_competicion: "c-nueva" }], error: null };
+    if (tabla === "competiciones" && modo === "update") { Object.assign(comp(id), filas); return { data: [{ id_competicion: id }], error: null }; }
+    if (tabla === "competiciones") { DATOS.competiciones = todas.filter((c) => c.id_competicion !== id); return { data: [{ id_competicion: id }], error: null }; }
+    if (tabla === "pruebas") { const nueva = { id_prueba: "cat-nueva" + ++serie, ...filas }; DATOS.pruebas.push(nueva); return { data: [nueva], error: null }; }
+    if (tabla === "pruebas_competicion" && modo !== "delete") {
+      const cat = { pruebas: DATOS.pruebas.find((p) => p.id_prueba === filas.id_prueba) };
+      if (modo === "insert") comp(filas.id_competicion).pruebas_competicion.push({ id_prueba_competicion: "p-nueva" + ++serie, inscripciones_pruebas: [], ...filas, ...cat });
+      else for (const c of todas) for (const p of c.pruebas_competicion) if (p.id_prueba_competicion === filtros.id_prueba_competicion) Object.assign(p, filas, cat);
+      return { data: [{}], error: null };
+    }
+    if (tabla === "inscripciones_pruebas") return { data: null, error: null };   // la página ya pone al día lo que enseña
+    if (tabla === "atletas_competiciones") return { data: quitarDe(comp(filtros.id_competicion), tabla, (x) => x.dni_atleta === filtros.dni_atleta), error: null };
+    const [clave, valorClave] = Object.entries(filtros)[0];
+    return { data: todas.flatMap((c) => quitarDe(c, tabla, (x) => x[clave] === valorClave)), error: null };
+  }
   DATOS.atletas_semanas = [["11111111H", lunes], ["77777777B", lunes], ["33333333P", lunes], ["11111111H", "2026-01-05"]]
     .map(([dni_atleta, fecha_inicio]) => ({ dni_atleta, fecha_inicio, tipo_planificacion: "Semana normal", nombre_grupo: "Medio fondo" }));
   // Con window.__conCircuito, la sesión lleva un circuito: bloques 1 y 2 iguales y el 3 distinto (desordenado a propósito)
@@ -60,6 +101,10 @@
     const filtros = {}; let modo = "select", filas = null, unico = false;
     const sesion = guardada(); const c = sesion && Object.values(CUENTAS).find((x) => x.id === sesion.user.id);
     const resolver = () => {
+      const escrito = escribirCompeticion(tabla, modo, filas, filtros);
+      if (escrito) return escrito;
+      if (tabla === "competiciones" && window.__falloCompeticiones) return { data: null, error: window.__falloCompeticiones };
+      if (tabla === "competiciones" && !(c && c.vacio)) return { data: JSON.parse(JSON.stringify(DATOS.competiciones)), error: null };
       if (tabla === "ejercicios" && modo !== "select") {
         if (window.__falloEjercicios) return { data: null, error: window.__falloEjercicios };
         const uno = DATOS.ejercicios.filter((e) => e.id_ejercicio === filtros.id_ejercicio);
@@ -117,10 +162,10 @@
         return { data: suyo, error: null };
       }
       if (["sesiones", "semanas"].includes(tabla) && filtros.nombre_grupo) return { data: DATOS[tabla].filter((x) => x.nombre_grupo === filtros.nombre_grupo), error: null };
-      if (["atletas_competiciones", "inscripciones_pruebas"].includes(tabla)) return { data: DATOS[tabla].filter((x) => x.dni_atleta === filtros.dni_atleta), error: window.__falloCompeticiones || null };
+      if (["atletas_competiciones", "inscripciones_pruebas", "puntuaciones_equipo"].includes(tabla)) return { data: DATOS[tabla].filter((x) => x.dni_atleta === filtros.dni_atleta), error: window.__falloCompeticiones || null };
       if (tabla === "atletas" && filtros.dni_atleta) {
         const a = DATOS.atletas.find((x) => x.dni_atleta === filtros.dni_atleta);
-        return { data: a ? { ...a, grupos_entrenamiento: { entrenadores: { nombre_apellidos: "Marta Entrenadora" } } } : null, error: null };
+        return { data: a ? { ...a, grupos_entrenamiento: { dni_entrenador: "22222222J", entrenadores: { nombre_apellidos: "Marta Entrenadora" } } } : null, error: null };
       }
       return { data: DATOS[tabla] || [], error: null };
     };
@@ -128,6 +173,7 @@
       select() { return q; }, eq(k, v) { filtros[k] = v; return q; }, in() { return q; }, order() { return q; }, limit() { return q; },
       gte() { return q; }, lte() { return q; },
       insert(f) { modo = "insert"; filas = f; anotar("insert:" + tabla, f); return q; },
+      upsert(f) { modo = "upsert"; filas = f; anotar("upsert:" + tabla, f); return q; },
       update(f) { modo = "update"; filas = f; anotar("update:" + tabla, f); return q; },
       delete() { modo = "delete"; anotar("delete:" + tabla); return q; },
       maybeSingle() { return Promise.resolve(resolver()); }, single() { unico = true; return Promise.resolve(resolver()); },
@@ -152,6 +198,24 @@
         DATOS.atletas_semanas = [...DATOS.atletas_semanas.filter((x) => !es(x, s) && !(x.fecha_inicio === s.fecha_inicio && p_atletas.includes(x.dni_atleta))),
           ...p_atletas.map((dni_atleta) => ({ dni_atleta, nombre_grupo: s.nombre_grupo, ...clave }))];
         if (c) DATOS.sesiones = [...DATOS.sesiones, ...DATOS.sesiones.filter((x) => es(x, c)).map((x, i) => ({ ...x, ...clave, id_sesion: "copia" + i, fecha: s.fecha_inicio }))];
+        return { data: null, error: null };
+      }
+      if (f === "guardar_inscripcion" || f === "guardar_clasificacion") {   // las de verdad se prueban en supabase/pruebas/015_pruebas.sql
+        if (window.__falloCompeticion) return { data: null, error: window.__falloCompeticion };
+        if (f === "guardar_clasificacion") {
+          const { id_competicion, ...datos } = args.p_clasificacion, lista = comp(id_competicion).clasificaciones_equipos;
+          let q = lista.find((x) => x.id_clasificacion === args.p_id_clasificacion);
+          if (!q) lista.push(q = { id_clasificacion: "q-nueva" });
+          Object.assign(q, datos, { puntuaciones_equipo: args.p_atletas });
+          return { data: q.id_clasificacion, error: null };
+        }
+        const c = comp(args.p_id_competicion), dni_atleta = args.p_dni_atleta;
+        c.atletas_competiciones = [...c.atletas_competiciones.filter((x) => x.dni_atleta !== dni_atleta), { dni_atleta, ...args.p_datos }];
+        for (const p of c.pruebas_competicion) {
+          const va = args.p_pruebas.includes(p.id_prueba_competicion), esta = p.inscripciones_pruebas.some((i) => i.dni_atleta === dni_atleta);
+          if (va && !esta) p.inscripciones_pruebas.push({ dni_atleta, resultado: null, puesto: null });
+          if (!va) p.inscripciones_pruebas = p.inscripciones_pruebas.filter((i) => i.dni_atleta !== dni_atleta);
+        }
         return { data: null, error: null };
       }
       if (f === "crear_sesion") return { data: "s-nueva", error: null };

@@ -800,6 +800,88 @@ with sync_playwright() as p:
     ok("K21 el atleta ve el circuito con sus objetivos, sin poder cambiarlo y sin desbordar", "Fuerza <b>general</b>" in t and "18,2 km/h" in t and pg.locator("#dias .circuito button").count() == 0
        and pg.evaluate("document.documentElement.scrollWidth <= innerWidth") and not errs, t + str(errs))
 
+    # COMPETICIONES: lista, crear y editar (competiciones.html, migración 015)
+    pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}}); hoy = datetime.date.today(); en = lambda n: (hoy + datetime.timedelta(days=n)).isoformat()
+    pg.goto(BASE + "entrenador.html"); pg.wait_for_selector(".accesos"); pg.click(".accesos >> text=Competiciones"); pg.wait_for_selector("#lista-competiciones li"); t = txt(pg, "#lista-competiciones")
+    ok("Q1 desde el inicio se llega a las próximas, con su plazo", pg.locator("#lista-competiciones li").count() == 1 and "Trofeo de Vigo 2099" in t and "2 pruebas" in t and "0 inscritos" in t and "Plazo cerrado el" in t, t)
+    pg.click("#elegir-cuando >> text=Pasadas"); t = txt(pg, "#lista-competiciones")
+    ok("Q2 las pasadas dicen cuántos resultados faltan", "Cross de Atapuerca 2026" in t and "2 resultados de 3" in t and pg.evaluate("document.activeElement.textContent") == "Pasadas · 1", t)
+    pg.click("#nueva-competicion"); pg.click("#guardar-competicion")
+    ok("Q3 vacía no se guarda: un error por campo y el foco en el primero", all(txt(pg, "#err-com-" + c) for c in ["nombre", "inicio", "fin", "limite", "lugar"]) and pg.evaluate("document.activeElement.id") == "com-nombre" and not llamadas(pg, "insert:competiciones"))
+    pg.fill("#com-inicio", en(30)); pg.dispatch_event("#com-inicio", "change")
+    ok("Q4 al elegir el inicio propone el fin, el límite 10 días antes y la temporada", pg.input_value("#com-temporada") == en(30)[:4] and pg.input_value("#com-fin") == en(30) and pg.input_value("#com-limite") == en(20))
+    pg.fill("#com-nombre", "cross de  ATAPUERCA"); pg.fill("#com-temporada", "2026"); pg.fill("#com-fin", en(29)); pg.fill("#com-limite", en(31)); pg.fill("#com-lugar", "Ourense"); pg.click("#guardar-competicion")
+    ok("Q5 avisa si está repetida o las fechas no cuadran", "Ya tienes" in txt(pg, "#err-com-nombre") and "antes de la de inicio" in txt(pg, "#err-com-fin") and "después de que empiece" in txt(pg, "#err-com-limite") and not txt(pg, "#err-com-lugar"))
+    pg.fill("#com-nombre", "Liga gallega"); pg.fill("#com-fin", en(31)); pg.fill("#com-limite", en(20)); pg.select_option("#com-tipo", "ST"); pg.check("#com-alojamiento")
+    sin = pg.evaluate("""[...document.querySelectorAll('dialog[open] input, dialog[open] select')].filter(e => e.offsetParent && !e.labels?.length).map(e => e.id)""")
+    bajos = pg.evaluate("""[...document.querySelectorAll('main button, main a:not(p a), dialog[open] button, dialog[open] input:not([type=checkbox])')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.id || e.textContent)""")
+    ok("Q6 móvil: campos con etiqueta, botones de 44 px y sin desbordar", not sin and not bajos and pg.evaluate("document.querySelector('dialog[open]').scrollWidth <= document.querySelector('dialog[open]').clientWidth"), str(sin) + str(bajos))
+    pg.click("#guardar-competicion"); pg.wait_for_selector("#vista-detalle:not([hidden])")
+    ok("Q7 se guarda con su oferta y se abre para añadir pruebas", llamadas(pg, "insert:competiciones") == [{"dni_entrenador": "22222222J", "nombre_competicion": "Liga gallega", "temporada": "2026", "tipo": "ST", "fecha_inicio": en(30),
+       "fecha_fin": en(31), "fecha_limite_inscripcion": en(20), "lugar": "Ourense", "oferta_bus": False, "oferta_alojamiento": True}] and txt(pg, "#com-titulo") == "Liga gallega 2026" and "Sin bus" in txt(pg, "#com-chips") and "Con alojamiento" in txt(pg, "#com-chips"), str(llamadas(pg, "insert:competiciones")))
+
+    # COMPETICIONES: pruebas del programa
+    ok("Q8 el tipo de la prueba empieza siendo el de la competición", (pg.click("text=Añadir prueba"), pg.input_value("#pru-tipo"))[1] == "ST")
+    pg.click("#guardar-prueba"); e1 = txt(pg, "#err-pru-disciplina") and txt(pg, "#err-pru-categoria"); pg.fill("#pru-disciplina", "1500 m"); pg.fill("#pru-categoria", "Sub-18 F"); pg.select_option("#pru-tipo", "AL"); pg.select_option("#pru-fase", "final"); pg.fill("#pru-hora", "18:10"); pg.click("#guardar-prueba"); pg.wait_for_selector("#apartado li")
+    ok("Q9 si la prueba ya está en el catálogo se usa la misma", e1 and not llamadas(pg, "insert:pruebas") and llamadas(pg, "insert:pruebas_competicion") == [{"id_competicion": "c-nueva", "nombre_prueba_competicion": "1500 m Sub-18 F · final", "id_prueba": "cat-p4", "fase": "final", "hora_prueba": "18:10"}], str(llamadas(pg, "insert:pruebas_competicion")))
+    pg.click("text=Añadir prueba"); pg.fill("#pru-disciplina", "Longitud"); pg.fill("#pru-categoria", "Máster M"); pg.click("#guardar-prueba"); pg.wait_for_selector("#apartado li:nth-child(2)")
+    ok("Q10 si no, se añade al catálogo; sin hora sale la última", llamadas(pg, "insert:pruebas") == [{"dni_entrenador": "22222222J", "nombre_prueba": "Longitud ST Máster M", "disciplina": "Longitud", "categoria": "Máster M", "tipo": "ST"}] and "Sin hora" in txt(pg, "#apartado li:nth-child(2)"), txt(pg, "#apartado"))
+    pg.click("text=Añadir prueba"); pg.fill("#pru-disciplina", "longitud"); pg.fill("#pru-categoria", "Master M"); pg.click("#guardar-prueba"); e = txt(pg, "#err-pru-disciplina"); pg.click("#dialogo-prueba [data-cancelar]")
+    pg.click("#apartado li:nth-child(2) >> text=Editar"); pg.fill("#pru-hora", "10:00"); pg.click("#guardar-prueba"); pg.wait_for_selector("#apartado li:nth-child(1):has-text('Longitud')")
+    x = pg.locator("#apartado li:nth-child(1) >> text=Borrar"); x.click(); uno = pg.locator("#apartado li").count(); pg.locator("#apartado li:nth-child(1) >> text=Pulsa otra vez").click(); pg.wait_for_function("document.querySelectorAll('#apartado li').length === 1")
+    ok("Q11 no deja repetirla, se edita, y borrar pide dos pulsaciones", "ya está" in e and uno == 2 and not errs, e + str(errs))
+
+    # COMPETICIONES: inscribir atletas
+    pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}}); pg.goto(BASE + "competiciones.html#c3"); pg.wait_for_selector("#vista-detalle:not([hidden])")
+    ok("Q12 las pruebas salen por hora", [x.split("\n")[0] for x in pg.locator("#apartado li").all_inner_texts()] == ["800 m Sénior M", "1500 m Sub-18 F"])
+    pg.click("#elegir-apartado >> text=Inscritos"); pg.click("text=Inscribir atleta"); pg.select_option("#ins-atleta", "11111111H")
+    ok("Q13 marca las de su categoría y avisa de que está fuera de plazo", pg.locator("#casillas-pruebas input").evaluate_all("x => x.map(i => i.checked)") == [False, True] and "Fuera de plazo" in txt(pg, "#fuera-de-plazo"))
+    ok("Q14 solo pregunta por lo que se oferta", pg.is_visible("#ins-bus") and not pg.is_visible("#ins-alojamiento") and "no tiene alojamiento" in txt(pg, "#ins-sin-oferta"))
+    pg.uncheck("#casillas-pruebas input >> nth=1"); pg.fill("#ins-dorsal", "12a"); pg.click("#guardar-inscripcion")
+    ok("Q15 pide una prueba y que el dorsal sea un número", "al menos una prueba" in txt(pg, "#err-ins-pruebas") and "número" in txt(pg, "#err-ins-dorsal") and not llamadas(pg, "rpc:guardar_inscripcion"))
+    pg.check("#casillas-pruebas input >> nth=1"); pg.fill("#ins-dorsal", "145"); pg.check("#ins-bus"); pg.click("#guardar-inscripcion"); pg.wait_for_selector("#apartado li"); t = txt(pg, "#apartado")
+    ok("Q16 se guarda todo en una operación", llamadas(pg, "rpc:guardar_inscripcion") == [{"p_dni_atleta": "11111111H", "p_id_competicion": "c3", "p_pruebas": ["p4"], "p_datos": {"dorsal": 145, "bus_equipo": "si", "alojamiento": "no ofertado"}}]
+       and "Dorsal 145" in t and "Bus: 1 plaza" in t and "Alojamiento" not in t, t + str(llamadas(pg, "rpc:guardar_inscripcion")))
+    pg.click("text=Inscribir atleta"); solo = pg.locator("#ins-atleta option").all_inner_texts(); pg.check("#casillas-pruebas input >> nth=0"); pg.fill("#ins-dorsal", "145"); pg.click("#guardar-inscripcion")
+    ok("Q17 no ofrece a quien ya está ni deja repetir dorsal", len(solo) == 1 and "Hugo" in solo[0] and "ya lo lleva Lucía" in txt(pg, "#err-ins-dorsal"), str(solo))
+    pg.fill("#ins-dorsal", ""); pg.evaluate("window.__falloCompeticion = { code: '42501', message: 'x' }"); pg.click("#guardar-inscripcion"); pg.wait_for_selector("#inscripcion-error:not([hidden])"); e = txt(pg, "#inscripcion-error"); pg.evaluate("window.__falloCompeticion = null"); pg.click("#guardar-inscripcion"); pg.wait_for_selector("#apartado li:nth-child(2)")
+    ok("Q18 si falla lo dice y se puede reintentar; cuando están todos ya no deja añadir", "No tienes permiso" in e and "Todos tus atletas" in txt(pg, "#apartado") and pg.locator("#apartado [data-anadir]").count() == 0)
+    pg.click("#elegir-apartado >> text=Resultados"); r = txt(pg, "#apartado"); pg.click("#editar-competicion"); pg.uncheck("#com-bus")
+    ok("Q19 antes de la fecha no hay resultados, y quitar el bus avisa de quién lo pidió", "Aún no se ha disputado" in r and "1 atleta tenía pedido el bus" in txt(pg, "#aviso-oferta") and not errs, r + str(errs))
+
+    # COMPETICIONES: resultados y equipos
+    pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}}); pg.goto(BASE + "competiciones.html#c1"); pg.wait_for_selector(".form-resultados"); F = ".form-resultados[data-prueba=p1] "
+    ok("Q20 una pasada se abre en los resultados, por puesto", pg.locator(".form-resultados").count() == 2 and pg.locator(F + "strong").all_inner_texts() == ["Lucía Atleta", "Hugo Corredor"] and pg.input_value(F + "input >> nth=0") == "14:32")
+    malos = []
+    for r_, p_, dice in [("14.3.2", "", "21:44"), ("", "4", "también el resultado"), ("DNF", "4", "no hay puesto"), ("15:01", "cuarto", "número"), ("15:71", "", "21:44")]:
+        pg.locator(F + "input").nth(2).fill(r_); pg.locator(F + "input").nth(3).fill(p_); pg.click(F + "button")
+        if dice not in pg.locator(F + ".fila-registro .error-campo").nth(1).inner_text(): malos.append(r_ + "/" + p_)
+    ok("Q21 revisa el resultado y el puesto", not malos and not llamadas(pg, "upsert:inscripciones_pruebas"), str(malos))
+    pg.locator(".form-resultados[data-prueba=p2] input").nth(0).fill("30:59")
+    pg.locator(F + "input").nth(2).fill("DNF"); pg.locator(F + "input").nth(3).fill(""); pg.click(F + "button"); pg.wait_for_selector("#aviso-ok:not([hidden])")
+    ok("Q22 guarda solo lo que ha cambiado, sin perder lo escrito en otra prueba", llamadas(pg, "upsert:inscripciones_pruebas") == [[{"dni_atleta": "77777777B", "id_prueba_competicion": "p1", "resultado": "dnf", "puesto": None}]]
+       and pg.input_value(".form-resultados[data-prueba=p2] input >> nth=0") == "30:59" and "Resultados · 3" in txt(pg, "#elegir-apartado"), str(llamadas(pg, "upsert:inscripciones_pruebas")))
+    ok("Q23 móvil: resultados sin desbordar", pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    pg.click("#elegir-apartado >> text=Equipos"); t = txt(pg, "#apartado")
+    ok("Q24 los equipos dicen el puesto y quién puntúa, sin interpretar HTML", "1.º · Gallego <b>por equipos</b>" in t and "Puntúan: Lucía Atleta (4000 m Sub-18 F)" in t, t)
+    pg.click("text=Añadir clasificación"); pg.click("#guardar-equipo"); e = txt(pg, "#err-equ-nombre") and txt(pg, "#err-equ-puesto") and txt(pg, "#err-equ-atletas")
+    pg.fill("#equ-nombre", "Provincial"); pg.fill("#equ-categoria", "Sénior F"); pg.fill("#equ-puesto", "2"); n = pg.locator("#casillas-equipo input").count(); pg.check("#casillas-equipo input >> nth=0"); pg.check("#casillas-equipo input >> nth=%d" % (n - 1)); pg.click("#guardar-equipo"); pg.wait_for_selector("#apartado li:nth-child(2)")
+    ok("Q25 cada atleta puntúa con una sola prueba", e and n == 3 and llamadas(pg, "rpc:guardar_clasificacion") == [{"p_id_clasificacion": None, "p_clasificacion": {"id_competicion": "c1", "nombre_clasificacion": "Provincial", "categoria": "Sénior F", "puesto": 2}, "p_atletas": [{"dni_atleta": "11111111H", "id_prueba_competicion": "p2"}]}], str(n) + str(llamadas(pg, "rpc:guardar_clasificacion")))
+    pg.click("#apartado li:nth-child(1) >> text=Editar"); pg.fill("#equ-puesto", "3"); marcada = pg.locator("#casillas-equipo input:checked").count(); pg.click("#guardar-equipo"); pg.wait_for_selector("#apartado >> text=3.º")
+    ok("Q26 editar conserva quién puntúa", marcada == 1 and llamadas(pg, "rpc:guardar_clasificacion")[-1]["p_id_clasificacion"] == "q1")
+    pg.click("#elegir-apartado >> text=Inscritos"); pg.click("#apartado li:has-text('Lucía') >> text=Editar"); pg.uncheck("#casillas-pruebas input >> nth=1")
+    ok("Q27 quitar una prueba con resultado avisa de que se borra", "se borrará su resultado en 8000 m" in txt(pg, "#aviso-resultado")); pg.click("#dialogo-inscripcion [data-cancelar]")
+    pg.click("#borrar-competicion"); pg.click("#borrar-competicion"); pg.wait_for_selector("#vista-lista:not([hidden])")
+    ok("Q28 borrar la competición vuelve a la lista", "Pasadas · 0" in txt(pg, "#elegir-cuando") and "#" not in pg.url and not errs, str(errs))
+    pg.goto(BASE + "competiciones.html#noexiste"); pg.wait_for_selector("#aviso-general:not([hidden])"); ok("Q29 si la dirección es de una que ya no existe, lo dice y enseña la lista", "ya no existe" in txt(pg, "#aviso-general") and pg.is_visible("#lista-competiciones"))
+
+    # COMPETICIONES: el atleta y quien aún no tiene ninguna
+    pg, errs = nueva(b, sesion={"user": {"id": "u-atleta", "email": "atleta@x.es"}}); pg.goto(BASE + "atleta.html"); pg.wait_for_selector("#mis-competiciones li"); t = txt(pg, "#mis-competiciones")
+    ok("Q30 el atleta ve las suyas, las otras de su entrenador y las pasadas", t.index("Próximas") < t.index("Gallego de pista") < t.index("Otras de tu entrenador") < t.index("Trofeo de Vigo") < t.index("Pasadas") < t.index("Cross de Atapuerca") and t.count("Cross de Atapuerca") == 1, t)
+    ok("Q31 con su dorsal, su resultado, el equipo y el plazo", "Dorsal 45" in t and "14:32 · 3.º" in t and "Puntúa en equipo: Gallego <b>por equipos</b> · 1.º" in t and "Plazo cerrado el" in t and "Con bus" in t, t)
+    pg.click("#mis-competiciones summary"); ok("Q32 puede ver el programa, no cambia nada y no desborda", "17:20 h · 800 m Sénior M" in txt(pg, ".programa") and pg.locator("#mis-competiciones button, #mis-competiciones input").count() == 0 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth") and not errs, str(errs))
+    pg, errs = nueva(b, sesion={"user": {"id": "u-nuevo", "email": "nuevo@x.es"}}); pg.goto(BASE + "competiciones.html"); pg.wait_for_function("document.getElementById('cuantas').textContent"); ok("Q33 un entrenador nuevo ve cómo empezar", "Pulsa «Nueva competición»" in txt(pg, "#cuantas") and not errs, str(errs))
+
     # ACCESIBILIDAD
     for pagina in ["index.html", "index.html?codigo=ATL123"]:
         pg, errs = nueva(b)

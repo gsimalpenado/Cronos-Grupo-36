@@ -24,7 +24,9 @@ El atleta ve un **calendario de la semana**, igual que el del entrenador en
   su último test (ver `docs/tests.md`).
 - **«Cómo se hace»** abre las indicaciones y el vídeo de cada ejercicio, si los tiene
   (ver `docs/ejercicios.md`).
-- Debajo, **«Tus tests»**: su última VAM, su último 1RM de cada ejercicio y el
+- Debajo, **«Tus competiciones»**: las próximas, otras de su entrenador y las pasadas
+  (ver `docs/competiciones.md`).
+- Y **«Tus tests»**: su última VAM, su último 1RM de cada ejercicio y el
   historial (ver `docs/tests.md`).
 
 - Ve solo las semanas que **sigue** (`atletas_semanas`). Si su grupo tiene semana pero no se

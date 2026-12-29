@@ -624,3 +624,31 @@ Sin `p_circuitos`, los circuitos no se tocan. `guardar_semana` los copia al copi
 **En el diagrama:** añadir «Bloque» y «Orden» al rombo que une Circuito y Tarea.
 
 Pruebas: `supabase/pruebas/014_pruebas.sql` (7 pruebas). Las 007, 009 y 011 se han adaptado.
+
+
+# Migración 015: competiciones del entrenador
+
+**Sí cambia el modelo E-R** (cambio D): la entidad **Competición** gana dos atributos obligatorios.
+
+| Columna nueva en `competiciones` | Qué es |
+|---|---|
+| `oferta_bus` | Sí o no: ¿hay bus del equipo? |
+| `oferta_alojamiento` | Sí o no: ¿hay alojamiento? |
+
+**Reglas:**
+
+- El bus y el alojamiento de cada atleta siguen a la competición: «no ofertado» si no lo hay, y
+  «si» o «no» si lo hay (triggers `ajustar_a_la_oferta` y `oferta_cambiada`).
+- **Para puntuar en un equipo hay que estar inscrito en esa prueba**: `puntuaciones_equipo` apunta
+  también a `inscripciones_pruebas`. Al quitar la inscripción, deja de puntuar.
+
+**Guardar** (todo o nada, con las políticas RLS de siempre):
+
+| Función | Qué guarda |
+|---|---|
+| `guardar_inscripcion(p_dni_atleta, p_id_competicion, p_datos, p_pruebas)` | Participa en + todas sus pruebas. Las que siguen conservan su resultado |
+| `guardar_clasificacion(p_id_clasificacion, p_clasificacion, p_atletas)` | La clasificación y quién puntúa (al menos uno) |
+
+**En el diagrama:** añadir «Oferta bus» y «Oferta alojamiento» a Competición.
+
+Pruebas: `supabase/pruebas/015_pruebas.sql` (9 pruebas).
