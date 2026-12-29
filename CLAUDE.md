@@ -53,6 +53,8 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 | `tests.html` + `js/tests.js` + `js/programar-tests.js` | Tests VAM y 1RM: el entrenador programa tests y convoca atletas, apunta resultados, ve el historial y borra (`docs/tests.md`) |
 | `js/valores-tests.js` | Común a `tests.html`, `planificar.html` y `atleta.html`: fórmulas de VAM y 1RM, último test de cada atleta y su objetivo en una tarea, del % al ritmo o los kg (`Cronos.tests`). El objetivo se calcula, no se guarda. También los tests programados de un atleta (`programadosDe`) |
 | `planificar.html` + `js/planificar.js` + `js/semanas.js` + `js/circuitos.js` | Planificación: calendario semanal de cada grupo; crear, editar, copiar y borrar semanas, varias en las mismas fechas para distintos atletas; «+» en un día crea una sesión con sus tareas (la semana se crea sola); cada sesión se puede editar y borrar, y agrupar sus tareas en circuitos por bloques (`docs/planificar.md`) |
+| `js/avisos.js` | En `entrenador.html` y `atleta.html`: los avisos. Se calculan al entrar y no se guardan (`Cronos.avisos`, `docs/avisos.md`) |
+| `ayuda.html` | Guía de uso, sin necesidad de cuenta. **Si cambia una pantalla, hay que ponerla al día** |
 | `nueva-contrasena.html`, `privacidad.html`, `404.html` | Páginas auxiliares |
 | `config.js` | Configuración de la app (nombre, logo, contacto, Supabase, versión de textos legales) |
 | `css/marca.css` | Colores de la app. `css/estilos.css`: estilos comunes, primero móvil |

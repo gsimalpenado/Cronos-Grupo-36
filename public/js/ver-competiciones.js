@@ -80,6 +80,7 @@
   //               las que no participa (solo en el panel del atleta)
   //   atleta:     su ficha (categoría y sexo). Con ella puede inscribirse él
   //               mismo (js/inscribirme.js, solo en su panel); sin ella, solo lee
+  //   alCambiar:  se llama cuando se inscribe, anula o pide plaza
   //   enlazar:    true para que el nombre lleve a la competición (entrenador)
   // ---------------------------------------------------------------
   async function deAtleta(destino, opciones) {
@@ -109,7 +110,7 @@
 
     // Tras inscribirse o anular: vuelve a pedir los datos y lo cuenta arriba
     async function avisar(texto, tipo = "ok") {
-      if (tipo === "ok") await deAtleta(destino, opciones);
+      if (tipo === "ok") { await deAtleta(destino, opciones); if (opciones.alCambiar) opciones.alCambiar(); }
       const p = el("p", texto, "aviso " + tipo);
       p.setAttribute("role", "status"); p.tabIndex = -1;
       destino.querySelectorAll(":scope > .aviso").forEach((a) => a.remove());

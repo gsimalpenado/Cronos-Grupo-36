@@ -193,6 +193,7 @@ a.chip { min-height: 44px; }
 .accesos .boton:disabled { cursor: not-allowed; opacity: 1; background: var(--fondo); color: var(--gris); border-color: var(--linea); }
 .titulo-seccion { font-size: 1.4rem; margin-top: .5rem; }
 .sin-margen { margin: 0; }
+.centrado { text-align: center; }
 
 /* ---------- Planificación (planificar.html) ---------- */
 .formulario { display: grid; gap: 1rem; }
@@ -328,6 +329,16 @@ dialog#dialogo-sesion::backdrop, .dialogo::backdrop { background: rgba(22, 19, 3
 .fila-test .boton { flex: none; }
 .mi-valor { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; margin: 0 0 .5rem; }
 .mi-valor strong { font-size: 1.5rem; }
+.lista-avisos { list-style: none; margin: 0; padding: 0; }
+.lista-avisos li + li { border-top: 1px solid var(--linea); }
+.lista-avisos a { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 44px; padding: .5rem 0; font-weight: 600; text-decoration: none; }
+.lista-avisos a::after { content: "›" / ""; flex: none; font-size: 1.3rem; }
+.lista-avisos a:hover { text-decoration: underline; }
+.sin-avisos { padding: .5rem 0; color: var(--gris); }
+.guia h2 { margin-top: 1.75rem; scroll-margin-top: 1rem; }
+.guia li { margin-bottom: .5rem; }
+.guia nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.guia nav li { margin: 0; }
 .lista-programados { margin-top: .75rem; }
 .acciones-programado { margin-top: .6rem; }
 .grupo-convocados { margin-top: .75rem; }

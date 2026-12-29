@@ -37,6 +37,12 @@
         <a class="boton" href="#titulo-nuevo-grupo">Crear mi primer grupo</a>
       </section>
 
+      <!-- Lo que tiene pendiente, calculado al entrar (js/avisos.js) -->
+      <section id="seccion-avisos" class="tarjeta" aria-labelledby="titulo-avisos" hidden>
+        <h2 id="titulo-avisos">Avisos</h2>
+        <ul id="lista-avisos" class="lista-avisos" aria-live="polite"></ul>
+      </section>
+
       <!-- 2. Calendario de la semana con las sesiones de todos tus grupos -->
       <section class="calendario" aria-labelledby="titulo-semana">
         <div class="nav-semana">
@@ -64,6 +70,7 @@
         <a class="boton secundario" href="competiciones.html">Competiciones</a>
         <a class="boton secundario" href="tests.html">Tests VAM y 1RM</a>
         <a class="boton secundario" href="ejercicios.html">Catálogo de ejercicios</a>
+        <a class="boton secundario" href="ayuda.html">Guía de uso</a>
       </nav>
     </div>
 
@@ -103,6 +110,8 @@
   <script src="js/comun.js"></script>
   <script src="js/panel.js"></script>
   <script src="js/calendario.js"></script>
+  <script src="js/valores-tests.js"></script>
+  <script src="js/avisos.js"></script>
   <script src="js/inicio-entrenador.js"></script>
   <script>
     // Inicio del entrenador (y del admin): resumen arriba (js/inicio-entrenador.js)
@@ -141,6 +150,7 @@
 
         const nSolicitudes = await cargarSolicitudes(grupos.data);
         Cronos.inicio.calendario();
+        if (esEntrenador) Cronos.avisos.deEntrenador({ dni: cuenta.perfil.dni, nSolicitudes });
         Cronos.inicio.pintar({
           nombre: cuenta.perfil.nombre_apellidos,
           sesiones: proximas.data,

@@ -31,6 +31,12 @@
       <p id="grupo-entrenador" class="sin-margen"></p>
     </section>
 
+    <!-- Lo que le conviene saber hoy, calculado al entrar (js/avisos.js) -->
+    <section id="seccion-avisos" class="tarjeta" aria-labelledby="titulo-avisos" hidden>
+      <h2 id="titulo-avisos">Avisos</h2>
+      <ul id="lista-avisos" class="lista-avisos" aria-live="polite"></ul>
+    </section>
+
     <h2 class="titulo-seccion">Tu semana</h2>
 
     <!-- Calendario de la semana (el mismo que ve el entrenador, sin «+») -->
@@ -67,6 +73,7 @@
         <div id="mi-rm"><p class="muted">Cargando…</p></div>
       </section>
     </div>
+    <p><a href="ayuda.html">Guía de uso</a></p>
   </main>
 
   <!-- ============ INSCRIBIRME (js/inscribirme.js) ============ -->
@@ -105,6 +112,7 @@
   <script src="js/calendario.js"></script>
   <script src="js/valores-tests.js"></script>
   <script src="js/ver-competiciones.js"></script>
+  <script src="js/avisos.js"></script>
   <script src="js/inscribirme.js"></script>
   <script src="js/semana-atleta.js"></script>
   <script>
@@ -136,10 +144,14 @@
         $("grupo-entrenador").textContent = entrenador ? "Entrena: " + entrenador : "Sin entrenador asignado";
       }
 
+      const entrenadorDni = ficha.data ? valor(ficha.data.grupos_entrenamiento, "dni_entrenador") : null;
+      const verAvisos = () => window.Cronos.avisos.deAtleta({ dni: cuenta.perfil.dni, entrenador: entrenadorDni });
+      verAvisos();
+
       // Sus competiciones (js/ver-competiciones.js) y las próximas de SU entrenador
       window.Cronos.comp.deAtleta($("mis-competiciones"), {
-        dni: cuenta.perfil.dni, entrenador: ficha.data ? valor(ficha.data.grupos_entrenamiento, "dni_entrenador") : null,
-        atleta: ficha.data || null,
+        dni: cuenta.perfil.dni, entrenador: entrenadorDni,
+        atleta: ficha.data || null, alCambiar: verAvisos,
         vacio: "Todavía no participas en ninguna competición.",
       });
 
