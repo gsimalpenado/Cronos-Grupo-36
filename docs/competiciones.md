@@ -16,9 +16,20 @@ Competición gana «Oferta bus» y «Oferta alojamiento» (migración 015).
 ## Qué ve el atleta
 
 En `atleta.html`, «Tus competiciones»: sus próximas (pruebas, hora, dorsal, bus y alojamiento), otras
-de su entrenador con su plazo y sus pruebas, y las pasadas con su resultado. **Solo lectura**:
-apuntarse él mismo es la función 9. No ve a los demás inscritos, porque las políticas RLS solo le
+de su entrenador con su plazo y sus pruebas, y las pasadas con su resultado. No ve a los demás inscritos, porque las políticas RLS solo le
 enseñan lo suyo.
+
+## Inscripción del atleta (función 9)
+
+- **Hasta la fecha límite, incluida:** «Inscribirme». Elige sus pruebas, el bus y el alojamiento, y queda
+  inscrito sin esperar a nadie. Puede cambiarlo o anularlo mientras dure el plazo. El dorsal y el
+  resultado solo los pone el entrenador.
+- **Después:** «Solicitar plaza», con un mensaje opcional. Puede retirarla mientras no tenga respuesta.
+- **El entrenador** ve las solicitudes en la lista y arriba del apartado «Inscritos». «Aceptar» abre la
+  inscripción ya rellena; al guardarla, la solicitud queda aceptada. Si la rechaza, el atleta lo ve y puede
+  pedirla otra vez.
+
+El plazo lo comprueba la base de datos, no solo la página.
 
 ## Cómo encaja en el modelo E-R
 
@@ -29,6 +40,7 @@ enseñan lo suyo.
 | Inscrito | `atletas_competiciones` | Atleta **participa en** Competición |
 | Sus pruebas, resultado y puesto | `inscripciones_pruebas` | Atleta **está inscrito en** Prueba de competición |
 | Equipo y quién puntúa | `clasificaciones_equipos`, `puntuaciones_equipo` | Atleta **puntúa en** Clasificación por equipos |
+| Solicitud de plaza | `solicitudes_inscripcion`, `solicitudes_inscripcion_pruebas` | Atleta 1:N Solicitud, Competición 1:N Solicitud, Solicitud N:M Prueba de competición (cambio E) |
 
 El catálogo de pruebas se llena solo: al añadir una prueba, si ya existe se usa la misma.
 
@@ -46,12 +58,13 @@ El catálogo de pruebas se llena solo: al añadir una prueba, si ya existe se us
 ## Archivos
 
 - `js/competiciones.js`: la página del entrenador. La competición abierta va en la dirección (`#id`).
+- `js/inscribirme.js`: los formularios del atleta.
 - `js/ver-competiciones.js` (`Cronos.comp`): textos comunes y las competiciones de un atleta, para
   `atleta.html` y la ficha.
 
 ## Cómo comprobarlo
 
-1. Automático: `python3 pruebas/web/probar_acceso.py` (pruebas Q1 a Q33) y
-   `supabase/pruebas/015_pruebas.sql` (9 pruebas).
+1. Automático: `python3 pruebas/web/probar_acceso.py` (pruebas Q1 a Q33 e Y1 a Y17) y
+   `supabase/pruebas/015_pruebas.sql`, `016_pruebas.sql` y `017_pruebas.sql`.
 2. A mano: desde el inicio, «Competiciones» → «Nueva competición», añade una prueba, inscribe a un
    atleta y entra con su cuenta: le sale en «Tus competiciones».

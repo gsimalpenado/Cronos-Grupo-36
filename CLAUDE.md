@@ -47,7 +47,8 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 | `mis-atletas.html` + `js/mis-atletas.js` | Lista de los atletas por grupo y ficha de cada uno: datos, tests, semana y competiciones. «Editar ficha» cambia sus datos o su grupo (`docs/ficha-atleta.md`) |
 | `js/semana-atleta.js` | Común a `atleta.html` y la ficha: la semana de un atleta con sus objetivos (`Cronos.semanaAtleta`) |
 | `competiciones.html` + `js/competiciones.js` | Competiciones del entrenador: pruebas, inscritos, resultados y equipos (`docs/competiciones.md`) |
-| `js/ver-competiciones.js` | Común a `competiciones.html`, la ficha y `atleta.html`: textos y competiciones de un atleta, solo lectura (`Cronos.comp`) |
+| `js/ver-competiciones.js` | Común a `competiciones.html`, la ficha y `atleta.html`: textos y competiciones de un atleta (`Cronos.comp`) |
+| `js/inscribirme.js` | En `atleta.html`: el atleta se inscribe, cambia o anula dentro de plazo, y pide plaza después (`Cronos.inscribirme`) |
 | `ejercicios.html` + `js/ejercicios.js` | Catálogo de ejercicios del entrenador: buscar, filtrar por categoría, crear, editar y borrar (`docs/ejercicios.md`) |
 | `tests.html` + `js/tests.js` | Tests VAM y 1RM: el entrenador apunta resultados de varios atletas, ve el historial y borra (`docs/tests.md`) |
 | `js/valores-tests.js` | Común a `tests.html`, `planificar.html` y `atleta.html`: fórmulas de VAM y 1RM, último test de cada atleta y su objetivo en una tarea, del % al ritmo o los kg (`Cronos.tests`). El objetivo se calcula, no se guarda |
@@ -78,7 +79,7 @@ aquí ni en ningún archivo del repositorio.
 Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`,
 `004_seguridad_por_rol`, `005_entrenadores_sin_club`, `006_obligatoriedad`,
 `007_reglas_del_modelo_ec`, `008_semanas_numero_y_fin`, `009_crear_sesion`,
-`010_ejercicios_categoria_e_indicaciones`, `011_tareas_con_varios_ejercicios`, `012_semanas_al_entrar_en_un_grupo`, `013_guardar_semana`, `014_circuitos_por_bloques`, `015_competiciones_del_entrenador`.
+`010_ejercicios_categoria_e_indicaciones`, `011_tareas_con_varios_ejercicios`, `012_semanas_al_entrar_en_un_grupo`, `013_guardar_semana`, `014_circuitos_por_bloques`, `015_competiciones_del_entrenador`, `016_inscripcion_del_atleta`, `017_solicitudes_de_inscripcion`.
 
 El registro público («Allow new users to sign up») ya **se puede activar** cuando
 esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuenta
@@ -101,7 +102,7 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
 | Planificación | `semanas`, `atletas_semanas`, `sesiones`, `circuitos`, `sesiones_circuitos`, `tareas`, `tareas_ejercicios`, `circuitos_tareas`, `ejercicios` |
 | Parámetros de tarea | `descansos_entre_repes`, `parametros_espaciales`, `parametros_temporales`, `parametros_intensidad_vam`, `parametros_intensidad_1rm` |
 | Tests | `tests_vam`, `metricas_vam`, `tests_1rm` |
-| Competición | `competiciones`, `atletas_competiciones`, `pruebas`, `pruebas_competicion`, `inscripciones_pruebas`, `clasificaciones_equipos`, `puntuaciones_equipo` |
+| Competición | `competiciones`, `atletas_competiciones`, `pruebas`, `pruebas_competicion`, `inscripciones_pruebas`, `clasificaciones_equipos`, `puntuaciones_equipo`, `solicitudes_inscripcion`, `solicitudes_inscripcion_pruebas` |
 | Cuentas (003) | `perfiles`, `roles_usuario`, `codigos_invitacion`, `solicitudes_alta`, `consentimientos`, `consentimientos_tutor` |
 
 ### Cuentas y roles (migración 003)
@@ -233,6 +234,15 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
   y una clasificación por equipos con `guardar_clasificacion`.
 - Para puntuar en un equipo hay que estar inscrito en esa prueba (clave ajena).
 - Pruebas: `supabase/pruebas/015_pruebas.sql`.
+
+### Inscripción del atleta y solicitudes (migraciones 016 y 017)
+
+- El atleta **no escribe en las tablas**: usa funciones `security definer` que comprueban que es él, que la
+  competición es de su entrenador y el plazo (hora de España).
+  Dentro de plazo: `inscribirme` y `anular_mi_inscripcion`. Fuera: `solicitar_inscripcion` y `anular_mi_solicitud`.
+- `solicitudes_inscripcion` (y `solicitudes_inscripcion_pruebas`): estado `pendiente`, `aceptada` o `rechazada`.
+  **Aceptar es inscribirlo** con `guardar_inscripcion`: un trigger marca la solicitud como aceptada.
+- Pruebas: `supabase/pruebas/016_pruebas.sql` y `017_pruebas.sql`.
 
 ## Reglas para Claude
 

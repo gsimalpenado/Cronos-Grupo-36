@@ -652,3 +652,42 @@ Pruebas: `supabase/pruebas/014_pruebas.sql` (7 pruebas). Las 007, 009 y 011 se h
 **En el diagrama:** añadir «Oferta bus» y «Oferta alojamiento» a Competición.
 
 Pruebas: `supabase/pruebas/015_pruebas.sql` (9 pruebas).
+
+
+# Migración 016: el atleta se inscribe solo
+
+**No cambia el modelo E-R** ni las políticas. Si el atleta pudiera escribir en las tablas, también
+podría ponerse el dorsal o el resultado. Por eso usa dos funciones que solo hacen lo permitido:
+
+| Función | Qué hace |
+|---|---|
+| `inscribirme(p_id_competicion, p_bus, p_alojamiento, p_pruebas)` | Lo inscribe o cambia su inscripción. Conserva el dorsal |
+| `anular_mi_inscripcion(p_id_competicion)` | Borra su inscripción y sus pruebas |
+
+Solo en competiciones de su entrenador, hasta la fecha límite incluida (hora de España) y sin
+tocar una prueba que ya tenga resultado.
+
+Pruebas: `supabase/pruebas/016_pruebas.sql` (7 pruebas).
+
+
+# Migración 017: solicitudes de inscripción
+
+**Sí cambia el modelo E-R** (cambio E): entidad nueva **Solicitud de inscripción**.
+
+| Tabla | Qué guarda |
+|---|---|
+| `solicitudes_inscripcion` | `fecha_solicitud`, `bus_equipo`, `alojamiento`, `mensaje`, `estado`, y las claves de su atleta y su competición (1:N, lado obligatorio, regla 4) |
+| `solicitudes_inscripcion_pruebas` | Las pruebas que pide (N:M) |
+
+**Reglas:**
+
+- Se pide con el plazo cerrado y la competición sin terminar (`solicitar_inscripcion`). Solo una
+  pendiente por atleta y competición; se puede retirar (`anular_mi_solicitud`).
+- La ven el atleta y su entrenador. Solo responde el entrenador.
+- **Aceptar es inscribirlo:** el trigger `aceptar_solicitud_al_inscribir` marca la solicitud al
+  crearse «Participa en». Así no puede quedar aceptada sin inscribir.
+
+**En el diagrama:** añadir la entidad Solicitud de inscripción (fecha, bus, alojamiento, mensaje, estado)
+con Atleta 1:N, Competición 1:N y Prueba de competición N:M.
+
+Pruebas: `supabase/pruebas/017_pruebas.sql` (7 pruebas).
