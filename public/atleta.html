@@ -53,6 +53,10 @@
 
     <!-- Sus tests: el valor que cuenta ahora y todo el historial (solo lectura) -->
     <h2 class="titulo-seccion">Tus tests</h2>
+    <section class="tarjeta" aria-labelledby="titulo-programados">
+      <h3 id="titulo-programados">Próximos tests</h3>
+      <div id="mis-programados"><p class="muted">Cargando…</p></div>
+    </section>
     <div class="rejilla-grupos">
       <section class="tarjeta" aria-labelledby="titulo-vam">
         <h3 id="titulo-vam">Tu VAM</h3>
@@ -142,8 +146,9 @@
       // Sus tests hacen falta también en la semana, para calcular su ritmo y sus kg.
       // Se filtra por su DNI porque, si además es entrenador, las políticas
       // RLS también le dejan ver los tests de sus atletas.
-      const { tarjetaTests, valoresDeTarjetas } = window.Cronos.tests;
+      const { tarjetaTests, valoresDeTarjetas, programadosDe } = window.Cronos.tests;
       const sinTests = "Todavía no tienes ningún test. Los apunta tu entrenador.";
+      programadosDe($("mis-programados"), cuenta.perfil.dni, { vacio: "No tienes ningún test programado." });
       const valores = valoresDeTarjetas([
         tarjetaTests($("mi-vam"), "vam", cuenta.perfil.dni, sinTests),
         tarjetaTests($("mi-rm"), "rm", cuenta.perfil.dni, sinTests),

@@ -211,13 +211,13 @@ with sync_playwright() as p:
     ok("40a fórmulas de Brue y Epley, lectura de números y último 1RM por ejercicio",
        casos == [17.38, 16.53, 18, 116.5, 90.67, 61.98, 17.5, None, True, True, True, True, [2, 3]], str(casos))
     pg.click("#guardar-tests")
-    ok("40b guardar sin nada → pide al menos un resultado", "al menos un atleta" in txt(pg, "#filas-error") and not llamadas(pg, "insert:tests_vam"))
+    ok("40b guardar sin nada → pide al menos un resultado", "al menos un atleta" in txt(pg, "#filas-error") and not llamadas(pg, "rpc:guardar_tests"))
     fila("Lucía").locator("input").nth(0).fill("17,5"); fila("Lucía").locator("input").nth(1).fill("75")
     fila("Hugo").locator("input").nth(0).fill("18")
     pg.fill("#test-fecha", "2099-01-01"); pg.click("#guardar-tests")
     ok("40c fecha futura, segundos de más y dato que falta → error en cada sitio y no guarda",
        "no puede ser futura" in txt(pg, "#err-test-fecha") and "entre 0 y 59" in fila("Lucía").inner_text() and "Falta un dato" in fila("Hugo").inner_text()
-       and pg.evaluate("document.activeElement.id") == "test-fecha" and not llamadas(pg, "insert:tests_vam"))
+       and pg.evaluate("document.activeElement.id") == "test-fecha" and not llamadas(pg, "rpc:guardar_tests"))
     pg.fill("#test-fecha", "2026-12-01"); fila("Lucía").locator("input").nth(1).fill("30"); fila("Hugo").locator("input").nth(1).fill("0")
     ok("40d la VAM se calcula mientras escribe", "VAM 17,75 km/h" in fila("Lucía").inner_text() and "VAM 18 km/h" in fila("Hugo").inner_text())
     pg.click("#elegir-tipo >> text=1RM"); pg.click("#elegir-tipo >> text=VAM"); pg.wait_for_timeout(100)
@@ -228,7 +228,7 @@ with sync_playwright() as p:
     pg.evaluate("window.__falloTests = true"); pg.click("#guardar-tests"); pg.wait_for_timeout(100)
     ok("40g si la base de datos lo rechaza → aviso claro y no se pierde lo escrito", "No tienes permiso" in txt(pg, "#tests-error") and fila("Lucía").locator("input").nth(0).input_value() == "17,5")
     pg.evaluate("window.__falloTests = false; window.__llamadas = []"); pg.click("#guardar-tests"); pg.wait_for_timeout(200)
-    r = llamadas(pg, "insert:tests_vam")
+    r = [x["p_tests"] for x in llamadas(pg, "rpc:guardar_tests")]
     ok("40h guarda los dos atletas en una sola operación, sin mandar la VAM (la calcula la base de datos)",
        r == [[{"dni_atleta": "11111111H", "fecha": "2026-12-01", "velocidad_ultimo_nivel": 17.5, "segundos_aguantados": 30},
               {"dni_atleta": "77777777B", "fecha": "2026-12-01", "velocidad_ultimo_nivel": 18, "segundos_aguantados": 0}]]
@@ -245,7 +245,7 @@ with sync_playwright() as p:
     ok("40k «Nuevo» crea el ejercicio y lo deja elegido", pg.input_value("#test-ejercicio") == "e-nuevo" and not pg.is_visible("#caja-ejercicio"))
     pg.select_option("#test-ejercicio", "e-sentadilla"); pg.screenshot(path="pruebas/web/capturas/m_tests_1rm.png", full_page=True)
     pg.click("#guardar-tests"); pg.wait_for_timeout(200)
-    ok("40l guarda el 1RM con su ejercicio", llamadas(pg, "insert:tests_1rm") == [[{"dni_atleta": "77777777B", "fecha": "2026-12-01", "id_ejercicio": "e-sentadilla", "carga_kg": 100, "repeticiones": 5}]]
+    ok("40l guarda el 1RM con su ejercicio", [x["p_tests"] for x in llamadas(pg, "rpc:guardar_tests") if x["p_tipo"] == "1RM"] == [[{"dni_atleta": "77777777B", "fecha": "2026-12-01", "id_ejercicio": "e-sentadilla", "carga_kg": 100, "repeticiones": 5}]]
        and "sentadilla: 116,5 kg" in valores(), valores())
     pg.click("#elegir-grupo >> text='Fondo'"); pg.wait_for_timeout(150)
     ok("40m un grupo sin atletas lo dice y no deja guardar", "aún no tiene atletas" in txt(pg, "#filas-atletas") and not pg.is_visible("#guardar-tests"))
@@ -937,6 +937,57 @@ with sync_playwright() as p:
     ok("34 con el teclado (Tab) se recorre el formulario en orden", orden[:5] == ["", "tab-entrar", "entrar-email", "entrar-password", "Mostrar"] or "entrar-email" in orden, str(orden))
     pg.focus("#tab-entrar"); pg.keyboard.press("ArrowRight")
     ok("35 pestañas con flechas del teclado", pg.evaluate("document.activeElement.id") == "tab-registro" and pg.is_visible("#paso-rol"))
+    # T PROGRAMAR TESTS (función 10): entrenador
+    pg, errs = nueva(b, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
+    pg.goto(BASE + "tests.html"); pg.wait_for_selector("#lista-programados button")
+    prog = lambda n: pg.locator("#lista-programados > li").nth(n)
+    mas = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
+    ok("T1 lista por fecha, con los convocados y el que está sin apuntar",
+       "Test 1RM · sentadilla" in prog(0).inner_text() and "Pendiente de apuntar" in prog(0).inner_text() and "1 convocado: Lucía Atleta" in prog(0).inner_text()
+       and "Test VAM" in prog(1).inner_text() and "Pendiente" not in prog(1).inner_text() and "2 convocados: Lucía Atleta, Hugo Corredor" in prog(1).inner_text(), txt(pg, "#lista-programados"))
+    pg.click("#programar-test")
+    ok("T2 se abre para dentro de una semana, sin pedir ejercicio en VAM", pg.input_value("#pro-fecha") == mas(7) and not pg.is_visible("#pro-ejercicio") and pg.evaluate("document.activeElement.id") == "pro-tipo")
+    pg.select_option("#pro-tipo", "1RM"); pg.fill("#pro-fecha", mas(-1)); pg.click("#guardar-programar")
+    ok("T3 fecha pasada, sin ejercicio y sin atletas → error en cada sitio y no guarda",
+       "hoy o un día futuro" in txt(pg, "#err-pro-fecha") and "Elige el ejercicio" in txt(pg, "#err-pro-ejercicio") and "al menos un atleta" in txt(pg, "#err-pro-atletas")
+       and pg.evaluate("document.activeElement.id") == "pro-fecha" and not llamadas(pg, "rpc:guardar_convocatoria"))
+    pg.fill("#pro-fecha", mas(10)); pg.select_option("#pro-ejercicio", "e-sentadilla"); pg.click("#pro-atletas >> text=Marcar todos")
+    ok("T4 «Marcar todos» convoca al grupo entero y luego los quita", pg.locator("#pro-atletas input:checked").count() == 2 and pg.is_visible("#pro-atletas >> text=Quitar todos") and txt(pg, "#err-pro-atletas") == "")
+    ok("T5 móvil: nada se sale y todo mide al menos 44 px",
+       pg.evaluate("document.querySelector('#dialogo-programar').scrollWidth <= document.querySelector('#dialogo-programar').clientWidth && document.documentElement.scrollWidth <= window.innerWidth")
+       and not pg.evaluate("[...document.querySelectorAll('#dialogo-programar button, #dialogo-programar select, #dialogo-programar .casilla label, #lista-programados button')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).length"))
+    pg.evaluate("window.__falloConvocatoria = { code: 'P0001', message: 'CRONOS_FECHA_PASADA', hint: 'La fecha tiene que ser hoy o un día futuro.' }"); pg.click("#guardar-programar"); pg.wait_for_timeout(100)
+    ok("T6 si la base de datos lo rechaza → lo explica y no se cierra", "hoy o un día futuro" in txt(pg, "#programar-error") and pg.is_visible("#dialogo-programar"))
+    pg.evaluate("window.__falloConvocatoria = null; window.__llamadas = []"); pg.click("#guardar-programar"); pg.wait_for_timeout(200)
+    r = llamadas(pg, "rpc:guardar_convocatoria")
+    ok("T7 programa el test en una sola operación", r == [{"p_id_convocatoria": None, "p_tipo": "1RM", "p_fecha": mas(10), "p_id_ejercicio": "e-sentadilla", "p_atletas": ["11111111H", "77777777B"]}]
+       and "2 atletas convocados" in txt(pg, "#aviso-ok") and pg.locator("#lista-programados > li").count() == 3, str(r))
+    pg.evaluate("window.__llamadas = []"); prog(1).locator("text=Cambiar").click()
+    ok("T8 cambiar: el test no se puede tocar, sí la fecha y los atletas", pg.is_disabled("#pro-tipo") and pg.input_value("#pro-fecha") == mas(3) and pg.locator("#pro-atletas input:checked").count() == 2)
+    pg.fill("#pro-fecha", mas(4)); pg.locator("#pro-atletas input").nth(1).uncheck(); pg.click("#guardar-programar"); pg.wait_for_timeout(200)
+    r = llamadas(pg, "rpc:guardar_convocatoria")
+    ok("T9 guarda el cambio", r == [{"p_id_convocatoria": "k-vam", "p_tipo": "VAM", "p_fecha": mas(4), "p_id_ejercicio": None, "p_atletas": ["11111111H"]}] and "1 convocado: Lucía" in prog(1).inner_text(), str(r))
+    b3 = prog(2).locator("text=Anular"); b3.click(); una = llamadas(pg, "delete:convocatorias_test"); prog(2).locator("text=Pulsa otra vez").click(); pg.wait_for_timeout(200)
+    ok("T10 anular pide una segunda pulsación", not una and pg.locator("#lista-programados > li").count() == 2 and "anulado" in txt(pg, "#aviso-ok"))
+    prog(0).locator("text=Apuntar resultados").click(); pg.wait_for_timeout(150)
+    ok("T11 «Apuntar resultados» trae la fecha, el ejercicio y solo los convocados",
+       pg.input_value("#test-fecha") == mas(-1) and pg.input_value("#test-ejercicio") == "e-sentadilla" and pg.is_disabled("#test-ejercicio")
+       and pg.locator("#filas-atletas > li").count() == 1 and "Test 1RM · sentadilla" in txt(pg, "#apuntando") and pg.evaluate("document.activeElement.id") == "titulo-registrar")
+    pg.click("#dejar-programado"); pg.wait_for_timeout(100)
+    ok("T12 «Volver a todo el grupo» deja el formulario normal", pg.locator("#filas-atletas > li").count() == 2 and not pg.is_visible("#apuntando") and pg.is_enabled("#test-ejercicio") and pg.input_value("#test-fecha") == mas(0))
+    prog(0).locator("text=Apuntar resultados").click(); pg.locator("#filas-atletas input").nth(0).fill("90"); pg.locator("#filas-atletas input").nth(1).fill("4")
+    pg.evaluate("window.__llamadas = []"); pg.click("#guardar-tests"); pg.wait_for_timeout(200)
+    r = llamadas(pg, "rpc:guardar_tests")
+    ok("T13 al guardar, el test deja de estar programado", len(r) == 1 and r[0]["p_id_convocatoria"] == "k-rm" and r[0]["p_tests"][0]["fecha"] == mas(-1)
+       and pg.locator("#lista-programados > li").count() == 1 and not pg.is_visible("#apuntando") and pg.locator("#filas-atletas > li").count() == 2, str(r))
+    ok("T14 sin errores de JavaScript (programar)", not errs, str(errs))
+    # T PROGRAMAR TESTS: lo que ve el atleta, y su ficha
+    pg, errs = nueva(b, sesion={"user": {"id": "u-atleta", "email": "atleta@x.es"}})
+    pg.goto(BASE + "atleta.html"); pg.wait_for_selector("#mis-programados li"); t = txt(pg, "#mis-programados")
+    ok("T15 el atleta ve sus próximos tests y en qué consisten, sin los pasados", "Test VAM" in t and "Test de Brue" in t and "1RM" not in t and not pg.locator("#mis-programados button").count() and not errs, t + str(errs))
+    pg, errs = nueva(b, movil=False, sesion={"user": {"id": "u-ent", "email": "entrena@x.es"}})
+    pg.goto(BASE + "mis-atletas.html"); pg.click(".fila-atleta >> text=Lucía"); pg.wait_for_selector("#ficha-programados li"); t = txt(pg, "#ficha-programados")
+    ok("T16 la ficha enseña también el que falta por apuntar", "Test VAM" in t and "Pendiente de apuntar" in t and not errs, t + str(errs))
     b.close()
 
 print("\n".join(resultados))

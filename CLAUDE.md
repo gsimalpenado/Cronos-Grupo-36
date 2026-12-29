@@ -50,8 +50,8 @@ entrenamientos planificados y sus competiciones y tests, pasados y futuros.
 | `js/ver-competiciones.js` | Común a `competiciones.html`, la ficha y `atleta.html`: textos y competiciones de un atleta (`Cronos.comp`) |
 | `js/inscribirme.js` | En `atleta.html`: el atleta se inscribe, cambia o anula dentro de plazo, y pide plaza después (`Cronos.inscribirme`) |
 | `ejercicios.html` + `js/ejercicios.js` | Catálogo de ejercicios del entrenador: buscar, filtrar por categoría, crear, editar y borrar (`docs/ejercicios.md`) |
-| `tests.html` + `js/tests.js` | Tests VAM y 1RM: el entrenador apunta resultados de varios atletas, ve el historial y borra (`docs/tests.md`) |
-| `js/valores-tests.js` | Común a `tests.html`, `planificar.html` y `atleta.html`: fórmulas de VAM y 1RM, último test de cada atleta y su objetivo en una tarea, del % al ritmo o los kg (`Cronos.tests`). El objetivo se calcula, no se guarda |
+| `tests.html` + `js/tests.js` + `js/programar-tests.js` | Tests VAM y 1RM: el entrenador programa tests y convoca atletas, apunta resultados, ve el historial y borra (`docs/tests.md`) |
+| `js/valores-tests.js` | Común a `tests.html`, `planificar.html` y `atleta.html`: fórmulas de VAM y 1RM, último test de cada atleta y su objetivo en una tarea, del % al ritmo o los kg (`Cronos.tests`). El objetivo se calcula, no se guarda. También los tests programados de un atleta (`programadosDe`) |
 | `planificar.html` + `js/planificar.js` + `js/semanas.js` + `js/circuitos.js` | Planificación: calendario semanal de cada grupo; crear, editar, copiar y borrar semanas, varias en las mismas fechas para distintos atletas; «+» en un día crea una sesión con sus tareas (la semana se crea sola); cada sesión se puede editar y borrar, y agrupar sus tareas en circuitos por bloques (`docs/planificar.md`) |
 | `nueva-contrasena.html`, `privacidad.html`, `404.html` | Páginas auxiliares |
 | `config.js` | Configuración de la app (nombre, logo, contacto, Supabase, versión de textos legales) |
@@ -79,7 +79,7 @@ aquí ni en ningún archivo del repositorio.
 Migraciones aplicadas en Supabase: `001_tablas`, `002_seguridad`, `003_cuentas_y_roles`,
 `004_seguridad_por_rol`, `005_entrenadores_sin_club`, `006_obligatoriedad`,
 `007_reglas_del_modelo_ec`, `008_semanas_numero_y_fin`, `009_crear_sesion`,
-`010_ejercicios_categoria_e_indicaciones`, `011_tareas_con_varios_ejercicios`, `012_semanas_al_entrar_en_un_grupo`, `013_guardar_semana`, `014_circuitos_por_bloques`, `015_competiciones_del_entrenador`, `016_inscripcion_del_atleta`, `017_solicitudes_de_inscripcion`.
+`010_ejercicios_categoria_e_indicaciones`, `011_tareas_con_varios_ejercicios`, `012_semanas_al_entrar_en_un_grupo`, `013_guardar_semana`, `014_circuitos_por_bloques`, `015_competiciones_del_entrenador`, `016_inscripcion_del_atleta`, `017_solicitudes_de_inscripcion`, `018_convocatorias_de_test`.
 
 El registro público («Allow new users to sign up») ya **se puede activar** cuando
 esté lista la pantalla de registro: la 004 limita lo que ve cada rol y una cuenta
@@ -101,7 +101,7 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
 | Personas y grupos | `entrenadores`, `grupos_entrenamiento`, `atletas` |
 | Planificación | `semanas`, `atletas_semanas`, `sesiones`, `circuitos`, `sesiones_circuitos`, `tareas`, `tareas_ejercicios`, `circuitos_tareas`, `ejercicios` |
 | Parámetros de tarea | `descansos_entre_repes`, `parametros_espaciales`, `parametros_temporales`, `parametros_intensidad_vam`, `parametros_intensidad_1rm` |
-| Tests | `tests_vam`, `metricas_vam`, `tests_1rm` |
+| Tests | `tests_vam`, `metricas_vam`, `tests_1rm`, `convocatorias_test`, `convocatorias_ejercicio`, `atletas_convocatorias` |
 | Competición | `competiciones`, `atletas_competiciones`, `pruebas`, `pruebas_competicion`, `inscripciones_pruebas`, `clasificaciones_equipos`, `puntuaciones_equipo`, `solicitudes_inscripcion`, `solicitudes_inscripcion_pruebas` |
 | Cuentas (003) | `perfiles`, `roles_usuario`, `codigos_invitacion`, `solicitudes_alta`, `consentimientos`, `consentimientos_tutor` |
 
@@ -243,6 +243,15 @@ Nombres de tablas y columnas: en español, en minúsculas, sin tildes y con `_`.
 - `solicitudes_inscripcion` (y `solicitudes_inscripcion_pruebas`): estado `pendiente`, `aceptada` o `rechazada`.
   **Aceptar es inscribirlo** con `guardar_inscripcion`: un trigger marca la solicitud como aceptada.
 - Pruebas: `supabase/pruebas/016_pruebas.sql` y `017_pruebas.sql`.
+
+### Convocatorias de test (migración 018)
+
+- Una convocatoria es un test **pendiente** (tipo, fecha y, en 1RM, ejercicio) con uno o varios atletas. Se
+  guarda siempre con `guardar_convocatoria`; dos iguales el mismo día se juntan.
+- Los resultados se guardan siempre con `Cronos.db.rpc("guardar_tests", { p_tipo, p_tests, p_id_convocatoria })`:
+  saca de la convocatoria a quien ya lo ha hecho y, sin atletas, un trigger la borra.
+- El atleta ve las suyas, pero no a sus compañeros.
+- Pruebas: `supabase/pruebas/018_pruebas.sql`.
 
 ## Reglas para Claude
 

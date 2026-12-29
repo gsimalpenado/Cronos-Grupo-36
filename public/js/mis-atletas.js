@@ -12,7 +12,7 @@
 // =====================================================================
 (function () {
   const { db, $, abrirPanel, el, avisoGeneral, edad, hoyTexto } = window.Cronos;
-  const { conComa, fechaCorta, actuales, tarjetaTests, valoresDeTarjetas } = window.Cronos.tests;
+  const { conComa, fechaCorta, actuales, tarjetaTests, valoresDeTarjetas, programadosDe } = window.Cronos.tests;
   const { deAtleta } = window.Cronos.comp;
 
   // atletas.categoria_deportiva es texto libre: si un atleta tiene otra, se respeta
@@ -114,13 +114,14 @@
     const sinTests = "Todavía no tiene ningún test.";
     // Cajas nuevas cada vez: si se abre otro atleta antes de que lleguen estos
     // datos, se escriben en unas cajas que ya no están en la página
-    const [vam, rm] = ["ficha-vam", "ficha-rm"].map((id) => {
+    const [vam, rm, programados] = ["ficha-vam", "ficha-rm", "ficha-programados"].map((id) => {
       const caja = el("div");
       caja.append(el("p", "Cargando…", "muted"));
       $(id).replaceChildren(caja);
       return caja;
     });
     const valores = valoresDeTarjetas([tarjetaTests(vam, "vam", a.dni_atleta, sinTests), tarjetaTests(rm, "rm", a.dni_atleta, sinTests)]);
+    programadosDe(programados, a.dni_atleta, { pasados: true, vacio: "No está convocado a ningún test." });
     semana.ver({ dni: a.dni_atleta, grupo: a.nombre_grupo, valores });
     deAtleta($("ficha-competiciones"), { dni: a.dni_atleta, enlazar: true, vacio: "No participa en ninguna competición." });
   }

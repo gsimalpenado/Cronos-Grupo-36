@@ -3,14 +3,17 @@
 //   1. Elige el test (VAM o 1RM) y el grupo.
 //   2. Apunta los resultados de uno o varios atletas y los guarda juntos.
 //   3. Ve los valores actuales de cada atleta, su historial y puede borrar.
+//   4. Los tests programados están en js/programar-tests.js; «Apuntar resultados»
+//      deja en el formulario solo a los atletas convocados.
 //
 // Sigue el diagrama: Atleta 1──N Test VAM · Atleta 1──N Test 1RM N──1 Ejercicio.
-// No hace falta cambiar la base de datos: las tablas y sus políticas RLS ya
-// dejan a cada entrenador gestionar los tests de SUS atletas.
+// Las políticas RLS dejan a cada entrenador gestionar los tests de SUS atletas.
+// Los resultados se guardan con guardar_tests (migración 018), que además
+// quita de los tests programados a quien ya lo ha hecho.
 // =====================================================================
 (function () {
-  const { db, $, el, abrirPanel, avisoGeneral, hoyTexto, confirmado } = window.Cronos;
-  const { calcularVam, calcular1rm, leerNumero, conComa, fechaCorta, ordenar, actuales, nombreEjercicio, filaTest, TIPOS } = window.Cronos.tests;
+  const { db, $, el, abrirPanel, avisoGeneral, hoyTexto, fechaLarga, confirmado } = window.Cronos;
+  const { calcularVam, calcular1rm, leerNumero, conComa, fechaCorta, ordenar, actuales, nombreEjercicio, filaTest, nombreProgramado, TIPOS } = window.Cronos.tests;
 
   // Los dos datos que se apuntan de cada atleta en cada test.
   // "columna" es la de la base de datos; min y max evitan errores al teclear.
@@ -34,13 +37,19 @@
   };
 
   const estado = { cuenta: null, tipo: "vam", grupo: null, grupos: [], atletas: [], ejercicios: [], tests: [],
-                   borrador: {}, abiertos: new Set(), carga: 0 };
+                   borrador: {}, programado: null, abiertos: new Set(), carga: 0 };
+
+  let programados = null;      // la lista de tests programados (js/programar-tests.js)
 
   const atletasDelGrupo = () => estado.atletas.filter((a) => a.nombre_grupo === estado.grupo);
 
+  // Los que salen en el formulario: el grupo o, al apuntar un test programado, los convocados
+  const atletasDelFormulario = () => (estado.programado ? estado.atletas.filter((a) => estado.programado.dnis.includes(a.dni_atleta)) : atletasDelGrupo());
+
   // Lo escrito y sin guardar, para no perderlo al cambiar de test o de grupo
+  const claveBorrador = () => (estado.programado ? estado.programado.id_convocatoria : estado.tipo + "|" + estado.grupo);
   function borrador() {
-    const clave = estado.tipo + "|" + estado.grupo;
+    const clave = claveBorrador();
     return (estado.borrador[clave] = estado.borrador[clave] || {});
   }
 
@@ -80,9 +89,35 @@
     }
   }
 
+  // Apuntar un test programado: el formulario con su fecha, su ejercicio y sus convocados
+  function apuntarProgramado(c) {
+    dejarProgramado();
+    const primero = estado.atletas.find((a) => c.dnis.includes(a.dni_atleta));
+    Object.assign(estado, { programado: c, tipo: c.tipo === "VAM" ? "vam" : "rm", grupo: primero ? primero.nombre_grupo : estado.grupo });
+    $("test-fecha").value = c.fecha < hoyTexto() ? c.fecha : hoyTexto();
+    if (c.id_ejercicio) $("test-ejercicio").value = c.id_ejercicio;
+    $("test-ejercicio").disabled = $("nuevo-ejercicio").disabled = true;
+    $("caja-ejercicio").hidden = true;
+    errorCampo($("test-fecha"), $("err-test-fecha"), "");
+    errorCampo($("test-ejercicio"), $("err-test-ejercicio"), "");
+    pintar();
+    $("registrar").scrollIntoView({ block: "start" });
+    $("titulo-registrar").focus({ preventScroll: true });
+  }
+
+  function dejarProgramado() {
+    if (!estado.programado) return;
+    estado.programado = null;
+    $("test-ejercicio").disabled = $("nuevo-ejercicio").disabled = false;
+    $("test-fecha").value = hoyTexto();
+  }
+
   function pintar() {
-    pintarPestanas($("elegir-tipo"), [["vam", "VAM"], ["rm", "1RM"]], estado.tipo, (t) => { estado.tipo = t; pintar(); });
-    pintarPestanas($("elegir-grupo"), estado.grupos.map((g) => [g.nombre_grupo, g.nombre_grupo]), estado.grupo, (g) => { estado.grupo = g; pintar(); });
+    const c = estado.programado;
+    $("apuntando").hidden = !c;
+    if (c) $("apuntando-texto").textContent = nombreProgramado(c) + " programado para el " + fechaLarga(c.fecha) + ". Salen solo los atletas convocados.";
+    pintarPestanas($("elegir-tipo"), [["vam", "VAM"], ["rm", "1RM"]], estado.tipo, (t) => { estado.tipo = t; dejarProgramado(); pintar(); });
+    pintarPestanas($("elegir-grupo"), estado.grupos.map((g) => [g.nombre_grupo, g.nombre_grupo]), estado.grupo, (g) => { estado.grupo = g; dejarProgramado(); pintar(); });
     $("explicacion").textContent = EXPLICACION[estado.tipo];
     $("campo-ejercicio").hidden = estado.tipo !== "rm";
     if (estado.tipo !== "rm") $("caja-ejercicio").hidden = true;
@@ -99,7 +134,7 @@
   function pintarFilas() {
     const caja = $("filas-atletas");
     caja.replaceChildren();
-    const atletas = atletasDelGrupo();
+    const atletas = atletasDelFormulario();
     $("guardar-tests").hidden = !atletas.length;
     if (!atletas.length) {
       caja.append(el("li", "Este grupo aún no tiene atletas. Invítalos con un código desde el inicio.", "muted"));
@@ -193,15 +228,20 @@
     if (primero) return primero.focus();
 
     // Todas las filas van en una sola operación: o se guardan todas, o ninguna
-    const { tipo, grupo } = estado;
+    const { tipo, programado } = estado, clave = claveBorrador();
     boton.disabled = true; boton.textContent = "Guardando…";
     $("tests-error").hidden = true;
-    const { error } = await db.from(TIPOS[tipo].tabla).insert(filas);
+    const { error } = await db.rpc("guardar_tests", {
+      p_tipo: tipo === "vam" ? "VAM" : "1RM", p_tests: filas, p_id_convocatoria: programado && programado.id_convocatoria });
     boton.disabled = false; boton.textContent = "Guardar resultados";
     if (error) { $("tests-error").textContent = mensajeError(error); $("tests-error").hidden = false; return; }
-    delete estado.borrador[tipo + "|" + grupo];
+    delete estado.borrador[clave];
+    if (programado && estado.programado === programado) dejarProgramado();
     pintar();
-    mostrarOk(filas.length === 1 ? "Guardado el test de 1 atleta." : "Guardados los tests de " + filas.length + " atletas.");
+    programados.cargar();
+    const faltan = programado ? programado.dnis.length - filas.length : 0;
+    mostrarOk((filas.length === 1 ? "Guardado el test de 1 atleta." : "Guardados los tests de " + filas.length + " atletas.")
+      + (faltan ? " Sigue programado para " + (faltan === 1 ? "1 atleta" : faltan + " atletas") + "." : ""));
   }
 
   // ---------------------------------------------------------------
@@ -356,6 +396,9 @@
     $("guardar-ejercicio").addEventListener("click", guardarEjercicio);
     $("cancelar-ejercicio").addEventListener("click", cerrarEjercicio);
     $("eje-nombre").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); guardarEjercicio(); } });
+    $("dejar-programado").addEventListener("click", () => { dejarProgramado(); pintar(); $("titulo-registrar").focus(); });
+    programados = window.Cronos.programarTests({ dni, puede: esEntrenador, atletas: estado.atletas, grupos: estado.grupos,
+      ejercicios: () => estado.ejercicios, avisar: mostrarOk, alApuntar: apuntarProgramado });
     $("zona-tests").hidden = false;
     pintar();
   }

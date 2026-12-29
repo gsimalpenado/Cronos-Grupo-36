@@ -328,6 +328,10 @@ dialog#dialogo-sesion::backdrop, .dialogo::backdrop { background: rgba(22, 19, 3
 .fila-test .boton { flex: none; }
 .mi-valor { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; margin: 0 0 .5rem; }
 .mi-valor strong { font-size: 1.5rem; }
+.lista-programados { margin-top: .75rem; }
+.acciones-programado { margin-top: .6rem; }
+.grupo-convocados { margin-top: .75rem; }
+.grupo-convocados .casillas-atletas { margin-top: 0; }
 
 /* ---------- Mis atletas y ficha del atleta (mis-atletas.html) ---------- */
 .fila-atleta { width: 100%; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem 1rem;

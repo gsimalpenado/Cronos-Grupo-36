@@ -691,3 +691,30 @@ Pruebas: `supabase/pruebas/016_pruebas.sql` (7 pruebas).
 con Atleta 1:N, Competición 1:N y Prueba de competición N:M.
 
 Pruebas: `supabase/pruebas/017_pruebas.sql` (7 pruebas).
+
+
+# Migración 018: convocatorias de test
+
+**Sí cambia el modelo E-R** (cambio F): entidad nueva **Convocatoria de test**.
+
+| Tabla | Qué guarda | Regla de clase |
+|---|---|---|
+| `convocatorias_test` | `tipo` (VAM o 1RM), `fecha` y su entrenador | Entrenador 1:N, lado obligatorio (regla 4) |
+| `convocatorias_ejercicio` | El ejercicio, solo si es de 1RM | Ejercicio 1:N, lado opcional (regla 5): así no hay columnas vacías |
+| `atletas_convocatorias` | A quién se convoca | Convocatoria N:M Atleta |
+
+**¿Por qué no es un test sin resultado?** Test VAM y Test 1RM exigen un resultado. Guardarlos vacíos
+hasta el día del test obligaría a dejar columnas vacías.
+
+**Reglas:**
+
+- Al menos un atleta. Con ejercicio si es de 1RM y sin él si es de VAM.
+- Solo atletas y ejercicios del entrenador. Si un atleta se va con otro entrenador, sale.
+- Al apuntar el resultado, el atleta sale de la convocatoria. Sin atletas, se borra.
+
+**Funciones:** `guardar_convocatoria` (programar o cambiar) y `guardar_tests` (apuntar resultados).
+
+**En el diagrama:** añadir la entidad Convocatoria de test (tipo, fecha) con Entrenador 1:N, Atleta N:M y
+Ejercicio 1:N (opcional).
+
+Pruebas: `supabase/pruebas/018_pruebas.sql` (8 pruebas).

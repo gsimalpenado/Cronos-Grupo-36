@@ -20,6 +20,7 @@ Las competiciones se crean en `competiciones.html` (ver `docs/competiciones.md`)
 |---|---|---|
 | Datos y grupo | `atletas` | Grupo 1:N Atleta |
 | Tests | `tests_vam`, `tests_1rm` | Atleta 1:N Test |
+| Tests programados | `convocatorias_test`, `atletas_convocatorias` | Convocatoria N:M Atleta |
 | Su semana | `semanas`, `sesiones` | Grupo planifica Semana, Semana contiene Sesión |
 | Dorsal, bus y alojamiento | `atletas_competiciones` | Atleta participa en Competición |
 | Resultado y puesto | `inscripciones_pruebas` | Atleta está inscrito en Prueba de competición |
